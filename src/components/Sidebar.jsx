@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CONFIG } from '../config.js';
-import { tagColor } from '../util.js';
+import { tagColor, loadPref, savePref } from '../util.js';
 import Icon from './Icon.jsx';
 
 const DRAG = 'application/x-bau';
@@ -49,6 +49,9 @@ function FolderRow(props) {
           else onDropItems(JSON.parse(d), folder.id);
         }}
       >
+        {Array.from({ length: depth }, (_, i) => (
+          <span key={i} className="guide" style={{ left: 6 + i * 16 + 10 }} aria-hidden="true" />
+        ))}
         <button className="twisty" aria-label={open ? 'Collapse' : 'Expand'} onClick={() => toggle(folder.id)}
           style={{ visibility: subs.length ? 'visible' : 'hidden' }}>
           <Icon name="chevron" size={14} style={{ transform: open ? 'rotate(90deg)' : 'none' }} />
@@ -66,76 +69,112 @@ function FolderRow(props) {
   );
 }
 
+// Header of a sidebar section: icon, title, optional count, actions and collapse toggle.
+function SectionHead({ title, count, open, onToggle, children }) {
+  return (
+    <div className="side-title">
+      {onToggle ? (
+        <button className="side-label side-label-btn" onClick={onToggle} aria-expanded={open}>
+          {title}
+          {count != null && <span className="side-count">{count}</span>}
+          <Icon name="chevron" size={11} className="side-chev" style={{ transform: open ? 'rotate(90deg)' : 'none' }} />
+        </button>
+      ) : (
+        <span className="side-label">{title}</span>
+      )}
+      <div className="side-actions">{children}</div>
+    </div>
+  );
+}
+
 export default function Sidebar(props) {
   const { rootId, view, setView, childrenOf, counts, totals, trashCount, tags, tagFilter, toggleTag, user, editor, onNewFolder, onSignOut } = props;
   const views = [
-    { type: 'all', label: 'All assets', n: totals.all },
-    { type: 'recent', label: 'Recent (7 days)', n: totals.recent },
-    { type: 'untagged', label: 'Untagged', n: totals.untagged },
+    { type: 'all', label: 'All assets', n: totals.all, icon: 'grid' },
+    { type: 'recent', label: 'Recent', n: totals.recent, icon: 'clock' },
+    { type: 'untagged', label: 'Untagged', n: totals.untagged, icon: 'tag' },
     // Only people who can organize see the trash.
     ...(editor ? [{ type: 'trash', label: 'Trash', n: trashCount, icon: 'trash' }] : []),
   ];
+  const [openTags, setOpenTags] = useState(() => loadPref('side:tags', true));
+  const flip = (key, set) => set((v) => { savePref(key, !v); return !v; });
+
   return (
     <aside className="sidebar">
-      <button className="brand brand-btn" title="Back to Home" onClick={() => setView({ type: 'folder', id: rootId })}>
-        <div className="brand-mark"><Icon name="book" size={20} stroke={2.2} /></div>
-        <div>
-          <div className="brand-name">{CONFIG.APP_NAME}</div>
-          <div className="brand-sub">{CONFIG.GAME_NAME}</div>
-        </div>
-      </button>
-
-      <nav aria-label="Library" className="nav">
-        <div className="nav-title">Library</div>
-        {views.map((v) => (
-          <div key={v.type} className={'nav-row' + (view.type === v.type ? ' active' : '')}>
-            <button className="nav-btn" onClick={() => setView({ type: v.type })}>
-              {v.icon && <Icon name={v.icon} size={15} className="dim" />}
-              <span className="grow">{v.label}</span><span className="count">{v.n || ''}</span>
-            </button>
+      <div className="side-head">
+        <button className="brand brand-btn" title="Back to Home" onClick={() => setView({ type: 'folder', id: rootId })}>
+          <div className="brand-mark"><Icon name="book" size={20} stroke={2.2} /></div>
+          <div>
+            <div className="brand-name">{CONFIG.APP_NAME}</div>
+            <div className="brand-sub">{CONFIG.GAME_NAME}</div>
           </div>
-        ))}
-      </nav>
+        </button>
+      </div>
 
-      <nav aria-label="Folders" className="nav">
-        <div className="nav-title row-between">
-          <span>Folders</span>
-          {editor && <button className="icon-btn sm" aria-label="New folder" title="New folder" onClick={onNewFolder}><Icon name="plus" size={15} /></button>}
-        </div>
-        {childrenOf(rootId).map((f) => (
-          <FolderRow key={f.id} folder={f} depth={0} {...props} />
-        ))}
-      </nav>
-
-      {tags.length > 0 && (
-        <nav aria-label="Tags" className="nav">
-          <div className="nav-title">Tags</div>
-          {tags.map(([t, n]) => (
-            <div key={t} className={'nav-row' + (tagFilter.includes(t) ? ' active' : '')}>
-              <button className="nav-btn" onClick={() => toggleTag(t)} aria-pressed={tagFilter.includes(t)}>
-                <span className="dot" style={{ background: tagColor(t) }} />
-                <span className="grow ellipsis">{t}</span><span className="count">{n}</span>
+      <div className="side-scroll">
+        <nav aria-label="Library" className="side-section">
+          <SectionHead title="Library" />
+          {views.map((v) => (
+            <div key={v.type} className={'nav-row' + (view.type === v.type ? ' active' : '')}>
+              <button className="nav-btn" onClick={() => setView({ type: v.type })}>
+                <Icon name={v.icon} size={15} className="dim" />
+                <span className="grow">{v.label}</span><span className="count">{v.n || ''}</span>
               </button>
             </div>
           ))}
         </nav>
-      )}
 
-      <div className="profile">
-        <div className="avatar" style={{ background: editor ? '#f4c542' : '#9cc0ff' }}>
-          {(user.displayName || user.emailAddress || '?').trim()[0].toUpperCase()}
-        </div>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <div className="profile-name">
-            <span className="ellipsis strong">{user.displayName || user.emailAddress}</span>
+        <nav aria-label="Folders" className="side-section">
+          <SectionHead title="Folders">
+            {editor && <button className="icon-btn sm" aria-label="New folder" title="New folder" onClick={onNewFolder}><Icon name="plus" size={15} /></button>}
+          </SectionHead>
+          {childrenOf(rootId).map((f) => (
+            <FolderRow key={f.id} folder={f} depth={0} {...props} />
+          ))}
+          {childrenOf(rootId).length === 0 && <div className="side-empty">No folders yet</div>}
+        </nav>
+
+        {tags.length > 0 && (
+          <nav aria-label="Tags" className="side-section">
+            <SectionHead title="Tags" count={tags.length} open={openTags} onToggle={() => flip('side:tags', setOpenTags)}>
+              {tagFilter.length > 0 && (
+                <button className="side-clear" onClick={() => tagFilter.forEach((t) => toggleTag(t))}>Clear</button>
+              )}
+            </SectionHead>
+            {openTags && (
+              <div className="tag-cloud">
+                {tags.map(([t, n]) => {
+                  const on = tagFilter.includes(t);
+                  return (
+                    <button key={t} className={'tag-chip' + (on ? ' on' : '')} onClick={() => toggleTag(t)} aria-pressed={on}>
+                      <span className="dot" style={{ background: tagColor(t) }} />
+                      {t}<span className="tag-n">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </nav>
+        )}
+      </div>
+
+      <div className="side-foot">
+        <div className="profile">
+          <div className="avatar-wrap">
+            <div className="avatar" style={{ background: editor ? '#f4c542' : '#9cc0ff' }}>
+              {(user.displayName || user.emailAddress || '?').trim()[0].toUpperCase()}
+            </div>
             {editor && (
               <span className="crown" title="Organizer: can upload, edit and organize" aria-label="Organizer">
-                <Icon name="crown" size={15} />
+                <Icon name="crown" size={14} />
               </span>
             )}
           </div>
+          <div className="profile-name strong" title={user.displayName || user.emailAddress}>
+            {user.displayName || user.emailAddress}
+          </div>
+          <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="logout" size={16} /></button>
         </div>
-        <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="logout" size={16} /></button>
       </div>
     </aside>
   );

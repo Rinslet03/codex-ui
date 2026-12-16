@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, signIn, signOut, restoreSignIn, canEditRoot, AuthExpired, ROOT_ID } from './api.js';
 import { DEMO } from './config.js';
-import { norm, loadPref, savePref, fmtSize } from './util.js';
+import { norm, loadPref, savePref, fmtSize, tagColor } from './util.js';
 import { forget, getBlob, saveBlob } from './media.js';
 import Login from './components/Login.jsx';
 import Sidebar from './components/Sidebar.jsx';
@@ -9,13 +9,14 @@ import Grid from './components/Grid.jsx';
 import Inspector from './components/Inspector.jsx';
 import Viewer from './components/Viewer.jsx';
 import Icon from './components/Icon.jsx';
+import SortMenu from './components/SortMenu.jsx';
 import { PromptDialog, ConfirmDialog, MoveDialog } from './components/Dialogs.jsx';
 
 const KINDS = [
-  { id: 'all', label: 'All' },
-  { id: 'image', label: 'PNG/JPG' },
-  { id: 'gif', label: 'GIF' },
-  { id: 'audio', label: 'Audio' },
+  { id: 'all', label: 'All', icon: 'grid' },
+  { id: 'image', label: 'PNG/JPG', icon: 'image' },
+  { id: 'gif', label: 'GIF', icon: 'film' },
+  { id: 'audio', label: 'Audio', icon: 'music' },
 ];
 const WEEK = 7 * 864e5;
 
@@ -618,17 +619,13 @@ export default function App() {
           <div className="grow" style={{ minWidth: 150 }}>
             <div className="title-row">
               <h1 className="view-title ellipsis">{viewTitle}</h1>
-              {editor && view.type === 'folder' && view.id !== ROOT_ID && (
-                <>
-                  <button className="icon-btn sm" aria-label="Rename this folder" title="Rename this folder" onClick={() => rename(view.id)}><Icon name="pencil" size={14} /></button>
-                  <button className="icon-btn sm danger" aria-label="Delete this folder" title="Delete this folder" onClick={() => askTrash([view.id])}><Icon name="trash" size={14} /></button>
-                </>
-              )}
             </div>
-            <div className="muted small">
-              {visible.length} {inTrash ? (visible.length === 1 ? 'item' : 'items') : (visible.length === 1 ? 'file' : 'files')}
-              {subfolders.length ? ` · ${subfolders.length} ${subfolders.length === 1 ? 'folder' : 'folders'}` : ''}
-            </div>
+            {/* Totals live in the details panel; here we only say how many match a filter. */}
+            {(search || tagFilter.length > 0 || kind !== 'all') && (
+              <div className="muted small">
+                {visible.length} {visible.length === 1 ? 'match' : 'matches'}
+              </div>
+            )}
           </div>
           <label className="search">
             <Icon name="search" />
@@ -654,26 +651,26 @@ export default function App() {
         )}
 
         <div className="filterbar">
-          {KINDS.map((k) => (
-            <button key={k.id} className={'pill' + (kind === k.id ? ' on' : '')} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>
-          ))}
+          <div className="segmented" role="group" aria-label="File type">
+            {KINDS.map((k) => (
+              <button key={k.id} className={'seg' + (kind === k.id ? ' on' : '')} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>
+                <Icon name={k.icon} size={14} />{k.label}
+              </button>
+            ))}
+          </div>
           {tagFilter.map((t) => (
             <button key={t} className="pill tag-on" onClick={() => setTagFilter((f) => f.filter((x) => x !== t))} aria-label={`Remove filter ${t}`}>
-              Tag: {t} <Icon name="x" size={13} />
+              <span className="dot" style={{ background: tagColor(t) }} />{t}<Icon name="x" size={13} />
             </button>
           ))}
-          <div className="grow" />
-          <label className="ctl">Thumbnails
-            <input type="range" min="110" max="260" value={thumb} onChange={(e) => setThumb(Number(e.target.value))} />
-          </label>
-          <label className="ctl">Sort by
-            <select className="select" value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="name">Name</option>
-              <option value="new">Newest</option>
-              <option value="size">Size</option>
-              <option value="kind">Type</option>
-            </select>
-          </label>
+          <div className="filter-tools">
+            <label className="size-ctl" title="Thumbnail size">
+              <Icon name="grid" size={12} />
+              <input type="range" min="110" max="260" value={thumb} onChange={(e) => setThumb(Number(e.target.value))} aria-label="Thumbnail size" />
+              <Icon name="grid" size={17} />
+            </label>
+            <SortMenu value={sort} onChange={setSort} />
+          </div>
         </div>
 
         <div className="content" onClick={(e) => { if (e.target === e.currentTarget) setSel([]); }}>
@@ -688,6 +685,7 @@ export default function App() {
             <>
               {empty && (
                 <div className="state">
+                  <div className="state-icon"><Icon name={search || tagFilter.length || kind !== 'all' ? 'search' : (inTrash ? 'trash' : 'folder')} size={26} stroke={1.6} /></div>
                   <div className="strong">{search || tagFilter.length || kind !== 'all' ? 'Nothing matches these filters' : 'Nothing here yet'}</div>
                   <div className="muted small">
                     {search || tagFilter.length || kind !== 'all'
@@ -698,13 +696,6 @@ export default function App() {
               )}
               <Grid files={visible} folders={subfolders} counts={counts} thumb={thumb} selected={sel}
                 onClick={clickItem} onOpen={openItem} onOpenFolder={openFolder} onDropItems={moveTo} editor={editor && !inTrash} />
-              {editor && view.type === 'folder' && (
-                <div className="dropzone" onClick={pickFiles} role="button" tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && pickFiles()}>
-                  <Icon name="upload" size={18} />
-                  Drag PNG, GIF or WAV files here to upload to {currentFolderName}
-                </div>
-              )}
             </>
           )}
           {dragFiles && <div className="drop-overlay"><Icon name="upload" size={28} />Drop to upload to {currentFolderName}</div>}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Thumb } from './Grid.jsx';
 import AudioPlayer from './AudioPlayer.jsx';
 import Icon from './Icon.jsx';
-import { fmtDate, fmtSize, tagColor, cleanTag, KIND_LABEL } from '../util.js';
+import { fmtDate, fmtSize, tagColor, cleanTag } from '../util.js';
 
 function TagEditor({ tags, allTags, editor, onChange }) {
   const [text, setText] = useState('');
@@ -66,38 +66,28 @@ const KIND_ROWS = [
 function FolderInfo({ info, tagFilter, editor, actions }) {
   const kinds = KIND_ROWS.filter(([k]) => info.byKind[k] > 0);
   const rows = [];
-  if (info.isFolder) {
-    rows.push(['Files here', info.direct]);
+  rows.push(['Files', info.total]);
+  if (info.isFolder && info.subfolders > 0) {
     rows.push(['Subfolders', info.subfolders]);
+    if (info.direct !== info.total) rows.push(['Directly in this folder', info.direct]);
   }
-  rows.push([info.isFolder ? 'Total files' : 'Files', info.total]);
   if (info.isTrash) rows.push(['Folders', info.trashFolders]);
   rows.push(['Total size', fmtSize(info.size)]);
   if (info.folder) {
     rows.push(['Created', fmtDate(info.folder.created)]);
-    rows.push(['Modified', fmtDate(info.folder.modified)]);
+    if (fmtDate(info.folder.modified) !== fmtDate(info.folder.created)) rows.push(['Modified', fmtDate(info.folder.modified)]);
   }
   return (
     <aside className="inspector">
       <div>
         <h2 className="insp-title break">{info.title}</h2>
-        {info.folder && info.path !== 'Root' && <div className="muted small">In {info.path}</div>}
-        {info.isRoot && <div className="muted small">The whole library</div>}
       </div>
 
-      {editor && info.isFolder && (
-        info.folder ? (
-          <div className="action-grid">
-            <button className="btn btn-tile" onClick={actions.upload}><Icon name="upload" />Upload</button>
-            <button className="btn btn-tile" onClick={() => actions.rename(info.folder.id)}><Icon name="pencil" />Rename</button>
-            <button className="btn btn-tile danger" onClick={() => actions.trash([info.folder.id])}><Icon name="trash" />Delete</button>
-          </div>
-        ) : (
-          <div className="action-grid two">
-            <button className="btn btn-tile" onClick={actions.upload}><Icon name="upload" />Upload</button>
-            <button className="btn btn-tile" onClick={actions.newFolder}><Icon name="folderPlus" />New folder</button>
-          </div>
-        )
+      {editor && info.folder && (
+        <div className="action-grid two">
+          <button className="btn btn-tile" onClick={() => actions.rename(info.folder.id)}><Icon name="pencil" />Rename folder</button>
+          <button className="btn btn-tile danger" onClick={() => actions.trash([info.folder.id])}><Icon name="trash" />Delete folder</button>
+        </div>
       )}
 
       <dl className="info">
@@ -132,11 +122,9 @@ function FolderInfo({ info, tagFilter, editor, actions }) {
         </div>
       )}
 
-      <div className="muted small">
-        {info.isTrash
-          ? 'Select an item to restore it or delete it forever. Google Drive deletes items in the trash forever after 30 days.'
-          : 'Select a file to see its details.'}
-      </div>
+      {info.isTrash && (
+        <div className="muted small">Select an item to restore it or delete it forever. Google Drive deletes items in the trash forever after 30 days.</div>
+      )}
     </aside>
   );
 }
@@ -199,11 +187,10 @@ export default function Inspector({ files, trashMode, folderInfo, tagFilter, edi
 
   const f = files[0];
   const rows = [
-    ['Type', f.kind === 'gif' ? 'Animated GIF' : `${KIND_LABEL[f.kind]}${f.ext ? ' ' + f.ext : ''}`],
     f.w && f.h ? ['Dimensions', `${f.w}×${f.h} px`] : null,
     ['Size', fmtSize(f.size)],
     ['Uploaded', fmtDate(f.created)],
-    ['Modified', fmtDate(f.modified)],
+    fmtDate(f.modified) !== fmtDate(f.created) ? ['Modified', fmtDate(f.modified)] : null,
   ].filter(Boolean);
 
   return (

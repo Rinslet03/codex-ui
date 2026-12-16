@@ -13,7 +13,6 @@ export default function Login({ onLogin, lastUser, error, busy }) {
             <div className="brand-sub">{CONFIG.GAME_NAME}</div>
           </div>
         </div>
-        <p className="login-text">The team's asset library. Sign in with your Google account to view, listen to and download files.</p>
         {lastUser ? (
           <>
             <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => onLogin(false)}>

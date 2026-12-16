@@ -17,7 +17,7 @@ function Modal({ title, children, onClose }) {
   );
 }
 
-export function PromptDialog({ title, label, initial = '', confirm = 'Salvar', onConfirm, onClose }) {
+export function PromptDialog({ title, label, initial = '', confirm = 'Save', onConfirm, onClose }) {
   const [v, setV] = useState(initial);
   const ref = useRef(null);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function PromptDialog({ title, label, initial = '', confirm = 'Salvar', o
           <input ref={ref} className="input" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={!v.trim()}>{confirm}</button>
         </div>
       </form>
@@ -41,12 +41,12 @@ export function PromptDialog({ title, label, initial = '', confirm = 'Salvar', o
   );
 }
 
-export function ConfirmDialog({ title, text, confirm = 'Confirmar', danger, onConfirm, onClose }) {
+export function ConfirmDialog({ title, text, confirm = 'Confirm', danger, onConfirm, onClose }) {
   return (
     <Modal title={title} onClose={onClose}>
       <p className="modal-text">{text}</p>
       <div className="modal-actions">
-        <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className={'btn ' + (danger ? 'btn-danger' : 'btn-primary')} autoFocus onClick={() => { onConfirm(); onClose(); }}>{confirm}</button>
       </div>
     </Modal>
@@ -63,10 +63,10 @@ export function MoveDialog({ count, rootId, childrenOf, blocked, onConfirm, onCl
     }
   })(rootId, 1);
   return (
-    <Modal title={`Mover ${count} ${count === 1 ? 'item' : 'itens'} para…`} onClose={onClose}>
+    <Modal title={`Move ${count} ${count === 1 ? 'item' : 'items'} to…`} onClose={onClose}>
       <div className="folder-pick">
         <button className={'pick-row' + (target === rootId ? ' on' : '')} onClick={() => setTarget(rootId)} disabled={blocked.has(rootId)}>
-          <Icon name="book" size={16} />Raiz (fora de pastas)
+          <Icon name="book" size={16} />Root (outside folders)
         </button>
         {rows.map(({ f, depth }) => (
           <button key={f.id} className={'pick-row' + (target === f.id ? ' on' : '')} style={{ paddingLeft: 10 + depth * 16 }}
@@ -76,8 +76,8 @@ export function MoveDialog({ count, rootId, childrenOf, blocked, onConfirm, onCl
         ))}
       </div>
       <div className="modal-actions">
-        <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-        <button className="btn btn-primary" disabled={!target} onClick={() => { onConfirm(target); onClose(); }}>Mover</button>
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={!target} onClick={() => { onConfirm(target); onClose(); }}>Move</button>
       </div>
     </Modal>
   );

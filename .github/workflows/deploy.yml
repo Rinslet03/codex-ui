@@ -1,5 +1,5 @@
-# Publica o site no GitHub Pages sempre que algo é enviado para a branch main.
-name: Publicar no GitHub Pages
+# Deploys the site to GitHub Pages whenever something is pushed to main.
+name: Deploy to GitHub Pages
 
 on:
   push:

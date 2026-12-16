@@ -1,6 +1,6 @@
-// Login com Google usando o Google Identity Services (token no navegador).
-// Não existe servidor: o site recebe um token de acesso de ~1 hora e
-// fala direto com a API do Drive.
+// Google sign-in using Google Identity Services (token in the browser).
+// There is no server: the site gets a ~1 hour access token and
+// talks to the Drive API directly.
 import { CONFIG } from './config.js';
 
 export const SCOPE_READ = 'https://www.googleapis.com/auth/drive.readonly';
@@ -16,14 +16,14 @@ function loadGis() {
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Não foi possível carregar o login do Google. Verifique sua conexão.'));
+    s.onerror = () => reject(new Error('Could not load Google sign-in. Check your connection.'));
     document.head.appendChild(s);
   });
 }
 
 /**
- * Abre o pop-up de login do Google.
- * asEditor = true pede permissão de edição; false pede só leitura.
+ * Opens the Google sign-in pop-up.
+ * asEditor = true asks for edit access; false asks for read-only.
  */
 export async function signIn(asEditor) {
   await loadGis();
@@ -40,8 +40,8 @@ export async function signIn(asEditor) {
       },
       error_callback: (err) => {
         reject(new Error(err?.type === 'popup_closed'
-          ? 'Login cancelado.'
-          : 'Não foi possível abrir o login. O navegador pode ter bloqueado o pop-up.'));
+          ? 'Sign-in cancelled.'
+          : 'Could not open sign-in. Your browser may have blocked the pop-up.'));
       },
     });
     client.requestAccessToken({ prompt: '' });

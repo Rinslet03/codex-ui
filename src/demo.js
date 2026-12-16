@@ -1,5 +1,5 @@
-// Modo demonstração: imita a API do Drive com arquivos de exemplo na memória.
-// Nada aqui toca no Google. Usado enquanto o config.js não estiver preenchido.
+// Demo mode: mimics the Drive API with in-memory sample files.
+// Nothing here touches Google. Used while config.js is not filled in.
 import { FOLDER } from './drive.js';
 
 let editor = false;
@@ -30,37 +30,37 @@ const wav = (name, parent, seed, x = {}) =>
   add(name, parent, { mime: 'audio/wav', seed, size: 90000, dur: 0.6, ...x });
 
 const sprites = add('Sprites', 'root');
-const pers = add('Personagens', sprites);
-const itens = add('Itens', sprites);
-const inim = add('Inimigos', sprites);
-const cen = add('Cenários', sprites);
+const chars = add('Characters', sprites);
+const itemsFolder = add('Items', sprites);
+const enemies = add('Enemies', sprites);
+const envFolder = add('Environment', sprites);
 add('UI', 'root');
-const audio = add('Áudio', 'root');
+const audio = add('Audio', 'root');
 const sfx = add('SFX', audio);
-const mus = add('Música', audio);
-add('Referências', 'root');
+const mus = add('Music', audio);
+add('References', 'root');
 
-img('moeda_ouro.gif', itens, 'coin', { tags: ['item', 'animado', 'aprovado'], notes: 'Usar na HUD e quando o baú abre.', age: 3 });
-img('moeda_prata.gif', itens, 'coin', { sw: { y: '#e3e7ee', Y: '#9aa3b2' }, tags: ['item', 'animado', 'rascunho'], age: 2 });
-img('coracao_cheio.png', itens, 'heart', { tags: ['item', 'ui', 'aprovado'], age: 5 });
-img('espada_ferro.png', itens, 'sword', { tags: ['item', 'aprovado'], notes: 'Falta a versão de ouro.', age: 6 });
-img('bau_fechado.png', itens, 'chest', { tags: ['item', 'cenario'], age: 8 });
-img('pocao_vida.png', itens, 'potion', { tags: ['item', 'aprovado'], age: 8 });
-img('pocao_mana.png', itens, 'potion', { sw: { p: '#4f8cff', P: '#9cc0ff' }, age: 1 });
-img('heroi_parado.png', pers, 'hero', { tags: ['personagem', 'rascunho'], age: 1 });
-img('slime_verde.gif', inim, 'slime', { tags: ['inimigo', 'animado', 'aprovado'], age: 4 });
-img('slime_azul.gif', inim, 'slime', { sw: { g: '#4f8cff', G: '#2f5fbf' }, tags: ['inimigo', 'animado'], age: 3 });
-img('slime_chefe.png', inim, 'slime', { sw: { g: '#e5484d', G: '#a8282d' }, tags: ['inimigo', 'rascunho'], notes: 'Esboço, cores ainda vão mudar.', age: 1 });
-img('arvore_carvalho.png', cen, 'tree', { tags: ['cenario', 'aprovado'], age: 9 });
-img('arvore_pinheiro.png', cen, 'tree', { sw: { g: '#2f9e6e', G: '#1f6b4a' }, tags: ['cenario'], age: 9 });
-wav('sfx_moeda.wav', sfx, 1, { tags: ['sfx', 'item', 'aprovado'], notes: 'Tocar ao pegar moeda.', age: 3 });
-wav('sfx_golpe.wav', sfx, 2, { tags: ['sfx', 'aprovado'], age: 4 });
-wav('sfx_pulo.wav', sfx, 3, { tags: ['sfx', 'rascunho'], age: 4 });
-wav('sfx_bau_abrindo.wav', sfx, 4, { tags: ['sfx', 'item'], dur: 1.4, age: 2 });
-wav('sfx_pocao.wav', sfx, 5, { age: 1 });
-wav('musica_tema.wav', mus, 6, { tags: ['musica', 'rascunho'], dur: 4, size: 700000, notes: 'Versão 2, falta o loop final.', age: 12 });
+img('gold_coin.gif', itemsFolder, 'coin', { tags: ['item', 'animated', 'approved'], notes: 'Use in the HUD and when a chest opens.', age: 3 });
+img('silver_coin.gif', itemsFolder, 'coin', { sw: { y: '#e3e7ee', Y: '#9aa3b2' }, tags: ['item', 'animated', 'draft'], age: 2 });
+img('full_heart.png', itemsFolder, 'heart', { tags: ['item', 'ui', 'approved'], age: 5 });
+img('iron_sword.png', itemsFolder, 'sword', { tags: ['item', 'approved'], notes: 'Gold version still missing.', age: 6 });
+img('closed_chest.png', itemsFolder, 'chest', { tags: ['item', 'environment'], age: 8 });
+img('health_potion.png', itemsFolder, 'potion', { tags: ['item', 'approved'], age: 8 });
+img('mana_potion.png', itemsFolder, 'potion', { sw: { p: '#4f8cff', P: '#9cc0ff' }, age: 1 });
+img('hero_idle.png', chars, 'hero', { tags: ['character', 'draft'], age: 1 });
+img('green_slime.gif', enemies, 'slime', { tags: ['enemy', 'animated', 'approved'], age: 4 });
+img('blue_slime.gif', enemies, 'slime', { sw: { g: '#4f8cff', G: '#2f5fbf' }, tags: ['enemy', 'animated'], age: 3 });
+img('boss_slime.png', enemies, 'slime', { sw: { g: '#e5484d', G: '#a8282d' }, tags: ['enemy', 'draft'], notes: 'Sketch, colors will still change.', age: 1 });
+img('oak_tree.png', envFolder, 'tree', { tags: ['environment', 'approved'], age: 9 });
+img('pine_tree.png', envFolder, 'tree', { sw: { g: '#2f9e6e', G: '#1f6b4a' }, tags: ['environment'], age: 9 });
+wav('sfx_coin.wav', sfx, 1, { tags: ['sfx', 'item', 'approved'], notes: 'Play when picking up a coin.', age: 3 });
+wav('sfx_hit.wav', sfx, 2, { tags: ['sfx', 'approved'], age: 4 });
+wav('sfx_jump.wav', sfx, 3, { tags: ['sfx', 'draft'], age: 4 });
+wav('sfx_chest_open.wav', sfx, 4, { tags: ['sfx', 'item'], dur: 1.4, age: 2 });
+wav('sfx_potion.wav', sfx, 5, { age: 1 });
+wav('main_theme.wav', mus, 6, { tags: ['music', 'draft'], dur: 4, size: 700000, notes: 'Version 2, final loop still missing.', age: 12 });
 
-// ---- desenho dos sprites de exemplo ----
+// ---- drawing the sample sprites ----
 const P = { y: '#f4c542', Y: '#c98b1c', r: '#e5484d', R: '#ff9a9a', s: '#d5dbe4', S: '#8f99a8', b: '#7a4f26', B: '#b07a3f', g: '#5cc46b', G: '#3a8f4a', w: '#ffffff', k: '#17181b', l: '#bcd3e6', p: '#e5484d', P: '#ff9aa0', h: '#f1c27d', u: '#3b5bdb' };
 const SPR = {
   coin: ['..yyyy..', '.yYYYYy.', 'yYyyyyYy', 'yYyYYyYy', 'yYyYYyYy', 'yYyyyyYy', '.yYYYYy.', '..yyyy..'],
@@ -110,14 +110,14 @@ function synthWav(seed, dur) {
 const find = (id) => items.find((i) => i.id === id);
 const caps = () => ({ canEdit: editor, canTrash: editor, canRename: editor, canAddChildren: editor, canMoveItemWithinDrive: editor });
 const pub = (f) => ({ ...f, capabilities: caps() });
-function guard() { if (!editor) { const e = new Error('Você só tem permissão de leitura.'); e.status = 403; throw e; } }
+function guard() { if (!editor) { const e = new Error('You only have read access.'); e.status = 403; throw e; } }
 
 export const demoApi = {
   _setEditor(v) { editor = v; },
   async me() {
     return editor
-      ? { displayName: 'Você (demo)', emailAddress: 'organizador@exemplo.com' }
-      : { displayName: 'Membro do grupo (demo)', emailAddress: 'membro@exemplo.com' };
+      ? { displayName: 'You (demo)', emailAddress: 'organizer@example.com' }
+      : { displayName: 'Team member (demo)', emailAddress: 'member@example.com' };
   },
   async folder() { return { id: 'root', capabilities: caps() }; },
   async listTree() { await wait(300); return items.map(pub); },

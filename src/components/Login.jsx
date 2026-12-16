@@ -12,9 +12,9 @@ export default function Login({ onLogin, error, busy }) {
             <div className="brand-sub">{CONFIG.GAME_NAME}</div>
           </div>
         </div>
-        <p className="login-text">Biblioteca de assets do grupo. Entre com a sua conta Google para ver, ouvir e baixar os arquivos.</p>
+        <p className="login-text">The team's asset library. Sign in with your Google account to view, listen to and download files.</p>
         <button className="btn btn-primary btn-lg" disabled={busy} onClick={onLogin}>
-          {busy ? 'Entrando…' : 'Entrar com Google'}
+          {busy ? 'Signing in…' : 'Sign in with Google'}
         </button>
         {error && <div className="login-error" role="alert">{error}</div>}
       </div>

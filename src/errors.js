@@ -1,7 +1,7 @@
-// Lançado quando o login do Google venceu e é preciso entrar de novo.
+// Thrown when the Google sign-in has expired and the user must sign in again.
 export class AuthExpired extends Error {
   constructor() {
-    super('Sua sessão expirou.');
+    super('Your session has expired.');
     this.name = 'AuthExpired';
   }
 }

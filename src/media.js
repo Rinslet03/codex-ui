@@ -1,4 +1,4 @@
-// Cache de arquivos baixados (miniaturas, áudio) e utilidades de mídia.
+// Cache of downloaded files (thumbnails, audio) and media helpers.
 import { api } from './api.js';
 
 const cache = new Map(); // id -> Promise<objectURL>
@@ -78,7 +78,7 @@ export function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-// Barras decorativas para a miniatura de áudio (sem baixar o arquivo).
+// Decorative bars for audio thumbnails (without downloading the file).
 export function fakeBars(id, n = 18) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { getObjectUrl } from '../media.js';
 import Icon from './Icon.jsx';
 
-// Visualizador em tela cheia com zoom sem borrar (bom para pixel art).
+// Full-screen viewer with crisp zoom (good for pixel art).
 export default function Viewer({ file, onClose, onPrev, onNext }) {
   const [url, setUrl] = useState(null);
-  const [zoom, setZoom] = useState(null); // null = ajustar à tela
+  const [zoom, setZoom] = useState(null); // null = fit to screen
   const [nat, setNat] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function Viewer({ file, onClose, onPrev, onNext }) {
     if (!nat.w) return 1;
     return Math.max(0.1, Math.min((window.innerWidth - 160) / nat.w, (window.innerHeight - 160) / nat.h));
   }
-  // Ajustar: usa um zoom inteiro quando a imagem é pequena (pixel art fica nítida).
+  // Fit: uses a whole-number zoom for small images (keeps pixel art crisp).
   const f0 = fit();
   const s = zoom ?? (f0 >= 1 ? Math.floor(f0) : f0);
 
@@ -42,13 +42,13 @@ export default function Viewer({ file, onClose, onPrev, onNext }) {
         <span className="ellipsis strong">{file.name}</span>
         <span className="muted small">{nat.w ? `${nat.w}×${nat.h} px · ${Math.round(s * 100)}%` : ''}</span>
         <div className="grow" />
-        <button className="icon-btn" aria-label="Diminuir zoom" onClick={() => setZoom(Math.max(0.25, s / 2))}><Icon name="zoomOut" /></button>
-        <button className="btn btn-ghost sm" onClick={() => setZoom(null)}>Ajustar</button>
+        <button className="icon-btn" aria-label="Zoom out" onClick={() => setZoom(Math.max(0.25, s / 2))}><Icon name="zoomOut" /></button>
+        <button className="btn btn-ghost sm" onClick={() => setZoom(null)}>Fit</button>
         <button className="btn btn-ghost sm" onClick={() => setZoom(1)}>100%</button>
-        <button className="icon-btn" aria-label="Aumentar zoom" onClick={() => setZoom(Math.min(64, s * 2))}><Icon name="zoomIn" /></button>
-        <button className="icon-btn" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+        <button className="icon-btn" aria-label="Zoom in" onClick={() => setZoom(Math.min(64, s * 2))}><Icon name="zoomIn" /></button>
+        <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
-      <button className="viewer-nav left" aria-label="Anterior" onClick={(e) => { e.stopPropagation(); onPrev(); }}><Icon name="left" size={22} /></button>
+      <button className="viewer-nav left" aria-label="Previous" onClick={(e) => { e.stopPropagation(); onPrev(); }}><Icon name="left" size={22} /></button>
       <div className="viewer-stage checker" onClick={(e) => e.stopPropagation()}>
         {url && (
           <img src={url} alt={file.name} className="pixel"
@@ -56,7 +56,7 @@ export default function Viewer({ file, onClose, onPrev, onNext }) {
             style={nat.w ? { width: nat.w * s, height: nat.h * s } : { visibility: 'hidden' }} />
         )}
       </div>
-      <button className="viewer-nav right" aria-label="Próximo" onClick={(e) => { e.stopPropagation(); onNext(); }}><Icon name="right" size={22} /></button>
+      <button className="viewer-nav right" aria-label="Next" onClick={(e) => { e.stopPropagation(); onNext(); }}><Icon name="right" size={22} /></button>
     </div>
   );
 }

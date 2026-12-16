@@ -1,4 +1,4 @@
-// Tudo que conversa com a API do Google Drive fica aqui.
+// Everything that talks to the Google Drive API lives here.
 import { getToken } from './auth.js';
 import { AuthExpired } from './errors.js';
 
@@ -22,7 +22,7 @@ async function req(url, opts = {}) {
   });
   if (r.status === 401) throw new AuthExpired();
   if (!r.ok) {
-    let msg = `Erro ${r.status} no Google Drive`;
+    let msg = `Google Drive error ${r.status}`;
     try {
       const j = await r.json();
       if (j.error?.message) msg = j.error.message;
@@ -67,7 +67,7 @@ export const driveApi = {
     return (await req(`${API}/files/${id}?fields=${F}&${ALL}`)).json();
   },
 
-  // Lê a árvore inteira a partir da pasta raiz (até alguns milhares de arquivos vai rápido).
+  // Reads the whole tree from the root folder (fast up to a few thousand files).
   async listTree(rootId) {
     const all = [];
     const queue = [rootId];
@@ -103,7 +103,7 @@ export const driveApi = {
   setNotes(id, text) { return this.update(id, { description: text }); },
   setOrder(id, n) { return this.update(id, { appProperties: { order: String(n) } }); },
 
-  // Upload "resumable": funciona para arquivos grandes e informa o progresso.
+  // Resumable upload: works for large files and reports progress.
   async upload(file, parent, onProgress) {
     const t = getToken();
     if (!t) throw new AuthExpired();
@@ -118,7 +118,7 @@ export const driveApi = {
       body: JSON.stringify({ name: file.name, parents: [parent] }),
     });
     if (init.status === 401) throw new AuthExpired();
-    if (!init.ok) throw new Error(`Não foi possível enviar ${file.name} (erro ${init.status}).`);
+    if (!init.ok) throw new Error(`Could not upload ${file.name} (error ${init.status}).`);
     const location = init.headers.get('Location');
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
@@ -126,8 +126,8 @@ export const driveApi = {
       x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
       x.onload = () => (x.status < 300
         ? resolve(JSON.parse(x.responseText))
-        : reject(new Error(`Falha no envio de ${file.name} (erro ${x.status}).`)));
-      x.onerror = () => reject(new Error(`Falha de rede no envio de ${file.name}.`));
+        : reject(new Error(`Upload of ${file.name} failed (error ${x.status}).`)));
+      x.onerror = () => reject(new Error(`Network error while uploading ${file.name}.`));
       x.send(file);
     });
   },

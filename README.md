@@ -1,3 +1,3 @@
-# Codex
+# Codex UI
 
-Biblioteca de assets do grupo.
+The team's asset library for Nobles & Fools.

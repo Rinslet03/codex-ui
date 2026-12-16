@@ -6,7 +6,7 @@ import Icon from './Icon.jsx';
 const DRAG = 'application/x-bau';
 const FOLDER_DRAG = 'application/x-bau-folder';
 
-// Onde o ponteiro está sobre a linha: borda de cima/baixo reordena, meio coloca dentro.
+// Where the pointer is over the row: top/bottom edge reorders, middle nests inside.
 function zoneOf(e, isFolderDrag) {
   if (!isFolderDrag) return 'into';
   const r = e.currentTarget.getBoundingClientRect();
@@ -49,7 +49,7 @@ function FolderRow(props) {
           else onDropItems(JSON.parse(d), folder.id);
         }}
       >
-        <button className="twisty" aria-label={open ? 'Recolher' : 'Expandir'} onClick={() => toggle(folder.id)}
+        <button className="twisty" aria-label={open ? 'Collapse' : 'Expand'} onClick={() => toggle(folder.id)}
           style={{ visibility: subs.length ? 'visible' : 'hidden' }}>
           <Icon name="chevron" size={14} style={{ transform: open ? 'rotate(90deg)' : 'none' }} />
         </button>
@@ -69,13 +69,13 @@ function FolderRow(props) {
 export default function Sidebar(props) {
   const { rootId, view, setView, childrenOf, counts, totals, tags, tagFilter, toggleTag, user, editor, onNewFolder, onSignOut } = props;
   const views = [
-    { type: 'all', label: 'Todos os assets', n: totals.all },
-    { type: 'recent', label: 'Recentes (7 dias)', n: totals.recent },
-    { type: 'untagged', label: 'Sem tags', n: totals.untagged },
+    { type: 'all', label: 'All assets', n: totals.all },
+    { type: 'recent', label: 'Recent (7 days)', n: totals.recent },
+    { type: 'untagged', label: 'Untagged', n: totals.untagged },
   ];
   return (
     <aside className="sidebar">
-      <button className="brand brand-btn" title="Voltar ao início" onClick={() => setView({ type: 'folder', id: rootId })}>
+      <button className="brand brand-btn" title="Back to Home" onClick={() => setView({ type: 'folder', id: rootId })}>
         <div className="brand-mark"><Icon name="book" size={20} stroke={2.2} /></div>
         <div>
           <div className="brand-name">{CONFIG.APP_NAME}</div>
@@ -83,8 +83,8 @@ export default function Sidebar(props) {
         </div>
       </button>
 
-      <nav aria-label="Biblioteca" className="nav">
-        <div className="nav-title">Biblioteca</div>
+      <nav aria-label="Library" className="nav">
+        <div className="nav-title">Library</div>
         {views.map((v) => (
           <div key={v.type} className={'nav-row' + (view.type === v.type ? ' active' : '')}>
             <button className="nav-btn" onClick={() => setView({ type: v.type })}>
@@ -94,10 +94,10 @@ export default function Sidebar(props) {
         ))}
       </nav>
 
-      <nav aria-label="Pastas" className="nav">
+      <nav aria-label="Folders" className="nav">
         <div className="nav-title row-between">
-          <span>Pastas</span>
-          {editor && <button className="icon-btn sm" aria-label="Nova pasta" title="Nova pasta" onClick={onNewFolder}><Icon name="plus" size={15} /></button>}
+          <span>Folders</span>
+          {editor && <button className="icon-btn sm" aria-label="New folder" title="New folder" onClick={onNewFolder}><Icon name="plus" size={15} /></button>}
         </div>
         {childrenOf(rootId).map((f) => (
           <FolderRow key={f.id} folder={f} depth={0} {...props} />
@@ -124,9 +124,8 @@ export default function Sidebar(props) {
         </div>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="ellipsis strong">{user.displayName || user.emailAddress}</div>
-          <div className="muted small">{editor ? 'Organizador · pode editar' : 'Visualizar e baixar'}</div>
         </div>
-        <button className="icon-btn" aria-label="Sair" title="Sair" onClick={onSignOut}><Icon name="logout" size={16} /></button>
+        <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="logout" size={16} /></button>
       </div>
     </aside>
   );

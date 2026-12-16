@@ -1,6 +1,6 @@
 import { FOLDER } from './api.js';
 
-// Converte o arquivo do Drive no formato que a interface usa.
+// Converts a Drive file into the shape the UI uses.
 export function norm(f) {
   const isFolder = f.mimeType === FOLDER;
   const ext = isFolder ? '' : (f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : '');
@@ -35,13 +35,13 @@ export function norm(f) {
 export function fmtSize(b) {
   if (!b) return '—';
   if (b < 1024) return `${b} B`;
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1).replace('.', ',')} KB`;
-  return `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function fmtDate(s) {
   if (!s) return '—';
-  return new Date(s).toLocaleDateString('pt-BR');
+  return new Date(s).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export function fmtTime(sec) {
@@ -52,7 +52,7 @@ export function fmtTime(sec) {
 }
 
 const PALETTE = ['#5cc46b', '#3ccfcf', '#f4c542', '#e5484d', '#4f8cff', '#b98cff', '#ff9f43', '#ff7ac6', '#2f9e6e', '#9aa3b2'];
-const FIXED = { aprovado: '#5cc46b', rascunho: '#8b8e96' };
+const FIXED = { approved: '#5cc46b', draft: '#8b8e96' };
 export function tagColor(tag) {
   if (FIXED[tag]) return FIXED[tag];
   let h = 0;
@@ -68,7 +68,7 @@ export function loadPref(k, def) {
   try { const v = localStorage.getItem('bau:' + k); return v == null ? def : JSON.parse(v); } catch { return def; }
 }
 export function savePref(k, v) {
-  try { localStorage.setItem('bau:' + k, JSON.stringify(v)); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem('bau:' + k, JSON.stringify(v)); } catch { /* no storage */ }
 }
 
-export const KIND_LABEL = { image: 'Imagem', gif: 'GIF', audio: 'Áudio', other: 'Arquivo' };
+export const KIND_LABEL = { image: 'Image', gif: 'GIF', audio: 'Audio', other: 'File' };

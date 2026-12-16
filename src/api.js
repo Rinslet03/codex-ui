@@ -1,4 +1,4 @@
-// Escolhe entre o Drive de verdade e o modo demonstração.
+// Picks between the real Google Drive and demo mode.
 import { CONFIG, DEMO } from './config.js';
 import * as auth from './auth.js';
 import { driveApi, FOLDER } from './drive.js';
@@ -22,7 +22,7 @@ export function signOut() {
   if (!DEMO) auth.signOut();
 }
 
-// Organizador = quem pode adicionar coisas dentro da pasta raiz no Drive.
+// Organizer = anyone who can add items inside the root folder on Drive.
 export async function canEditRoot() {
   const root = await api.folder(ROOT_ID);
   return !!root.capabilities?.canAddChildren;

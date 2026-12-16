@@ -19,18 +19,18 @@ function TagEditor({ tags, allTags, editor, onChange }) {
           <span key={t} className="chip">
             <span className="dot" style={{ background: tagColor(t) }} />{t}
             {editor && (
-              <button className="chip-x" aria-label={`Remover tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>
+              <button className="chip-x" aria-label={`Remove tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>
                 <Icon name="x" size={12} />
               </button>
             )}
           </span>
         ))}
-        {!editor && tags.length === 0 && <span className="muted small">Sem tags</span>}
+        {!editor && tags.length === 0 && <span className="muted small">No tags</span>}
       </div>
       {editor && (
         <form className="tag-form" onSubmit={(e) => { e.preventDefault(); addTag(); }}>
           <input list="bau-tags" value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="Adicionar tag e Enter" aria-label="Adicionar tag" className="input" />
+            placeholder="Add a tag and press Enter" aria-label="Add tag" className="input" />
           <datalist id="bau-tags">{allTags.filter((t) => !tags.includes(t)).map((t) => <option key={t} value={t} />)}</datalist>
         </form>
       )}
@@ -43,13 +43,13 @@ function Notes({ file, editor, onSave }) {
   useEffect(() => setText(file.notes), [file.id, file.notes]);
   return (
     <div>
-      <div className="section-title">Notas</div>
+      <div className="section-title">Notes</div>
       {editor ? (
-        <textarea className="input textarea" value={text} placeholder="Escreva uma nota para o grupo…"
-          aria-label="Notas do arquivo" onChange={(e) => setText(e.target.value)}
+        <textarea className="input textarea" value={text} placeholder="Write a note for the team…"
+          aria-label="File notes" onChange={(e) => setText(e.target.value)}
           onBlur={() => text !== file.notes && onSave(text)} />
       ) : (
-        <p className="notes">{file.notes || <span className="muted">Sem notas.</span>}</p>
+        <p className="notes">{file.notes || <span className="muted">No notes.</span>}</p>
       )}
     </div>
   );
@@ -59,7 +59,7 @@ export default function Inspector({ files, editor, pathOf, allTags, actions }) {
   if (files.length === 0) {
     return (
       <aside className="inspector">
-        <div className="empty-side">Selecione um arquivo para ver os detalhes.<br /><span className="muted small">Ctrl/Shift + clique seleciona vários.</span></div>
+        <div className="empty-side">Select a file to see its details.<br /><span className="muted small">Ctrl/Shift + click selects several.</span></div>
       </aside>
     );
   }
@@ -69,19 +69,19 @@ export default function Inspector({ files, editor, pathOf, allTags, actions }) {
     const total = files.reduce((s, f) => s + f.size, 0);
     return (
       <aside className="inspector">
-        <h2 className="insp-title">{files.length} arquivos selecionados</h2>
-        <div className="muted small">{fmtSize(total)} no total</div>
+        <h2 className="insp-title">{files.length} files selected</h2>
+        <div className="muted small">{fmtSize(total)} in total</div>
         <button className="btn btn-primary btn-block" onClick={() => actions.download(ids)}>
-          <Icon name="download" size={16} stroke={2.2} />Baixar .zip
+          <Icon name="download" size={16} stroke={2.2} />Download .zip
         </button>
         {editor && (
           <>
             <div className="action-grid two">
-              <button className="btn btn-tile" onClick={() => actions.move(ids)}><Icon name="move" />Mover</button>
-              <button className="btn btn-tile danger" onClick={() => actions.trash(ids)}><Icon name="trash" />Excluir</button>
+              <button className="btn btn-tile" onClick={() => actions.move(ids)}><Icon name="move" />Move</button>
+              <button className="btn btn-tile danger" onClick={() => actions.trash(ids)}><Icon name="trash" />Delete</button>
             </div>
             <TagEditor tags={[]} allTags={allTags} editor onChange={(t) => t[0] && actions.addTagMany(ids, t[0])} />
-            <div className="muted small">A tag digitada é adicionada a todos os selecionados.</div>
+            <div className="muted small">The tag you type is added to every selected file.</div>
           </>
         )}
       </aside>
@@ -90,11 +90,11 @@ export default function Inspector({ files, editor, pathOf, allTags, actions }) {
 
   const f = files[0];
   const rows = [
-    ['Tipo', f.kind === 'gif' ? 'GIF animado' : `${KIND_LABEL[f.kind]}${f.ext ? ' ' + f.ext : ''}`],
-    f.w && f.h ? ['Dimensões', `${f.w}×${f.h} px`] : null,
-    ['Tamanho', fmtSize(f.size)],
-    ['Enviado em', fmtDate(f.created)],
-    ['Modificado em', fmtDate(f.modified)],
+    ['Type', f.kind === 'gif' ? 'Animated GIF' : `${KIND_LABEL[f.kind]}${f.ext ? ' ' + f.ext : ''}`],
+    f.w && f.h ? ['Dimensions', `${f.w}×${f.h} px`] : null,
+    ['Size', fmtSize(f.size)],
+    ['Uploaded', fmtDate(f.created)],
+    ['Modified', fmtDate(f.modified)],
   ].filter(Boolean);
 
   return (
@@ -102,10 +102,10 @@ export default function Inspector({ files, editor, pathOf, allTags, actions }) {
       {f.kind === 'audio' ? (
         <div className="preview audio-preview"><AudioPlayer file={f} /></div>
       ) : (
-        <button className="preview" onClick={() => actions.view(f.id)} aria-label="Abrir em tela cheia"
+        <button className="preview" onClick={() => actions.view(f.id)} aria-label="Open full screen"
           disabled={!(f.kind === 'image' || f.kind === 'gif')}>
           <Thumb key={f.id} file={f} large />
-          {(f.kind === 'image' || f.kind === 'gif') && <span className="preview-hint"><Icon name="expand" size={14} />Tela cheia</span>}
+          {(f.kind === 'image' || f.kind === 'gif') && <span className="preview-hint"><Icon name="expand" size={14} />Full screen</span>}
         </button>
       )}
 
@@ -115,14 +115,14 @@ export default function Inspector({ files, editor, pathOf, allTags, actions }) {
       </div>
 
       <button className="btn btn-primary btn-block" onClick={() => actions.download([f.id])}>
-        <Icon name="download" size={16} stroke={2.2} />Baixar
+        <Icon name="download" size={16} stroke={2.2} />Download
       </button>
 
       {editor && (
         <div className="action-grid">
-          <button className="btn btn-tile" onClick={() => actions.rename(f.id)}><Icon name="pencil" />Renomear</button>
-          <button className="btn btn-tile" onClick={() => actions.move([f.id])}><Icon name="move" />Mover</button>
-          <button className="btn btn-tile danger" onClick={() => actions.trash([f.id])}><Icon name="trash" />Excluir</button>
+          <button className="btn btn-tile" onClick={() => actions.rename(f.id)}><Icon name="pencil" />Rename</button>
+          <button className="btn btn-tile" onClick={() => actions.move([f.id])}><Icon name="move" />Move</button>
+          <button className="btn btn-tile danger" onClick={() => actions.trash([f.id])}><Icon name="trash" />Delete</button>
         </div>
       )}
 

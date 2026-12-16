@@ -48,11 +48,11 @@ export default function AudioPlayer({ file }) {
         ))}
       </div>
       <div className="player-row">
-        <button className="play-btn" onClick={toggle} disabled={!url} aria-label={playing ? 'Pausar' : 'Tocar'}>
+        <button className="play-btn" onClick={toggle} disabled={!url} aria-label={playing ? 'Pause' : 'Play'}>
           <Icon name={playing ? 'pause' : 'play'} size={18} />
         </button>
         <span className="mono">{fmtTime(time)} / {fmtTime(duration)}</span>
-        {!url && !error && <span className="muted small">carregando…</span>}
+        {!url && !error && <span className="muted small">loading…</span>}
         {error && <span className="error small">{error}</span>}
       </div>
     </div>

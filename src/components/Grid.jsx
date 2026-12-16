@@ -61,7 +61,7 @@ function FolderCard({ folder, count, onOpen, onDropItems, editor }) {
       <div className="thumb folder-thumb"><Icon name="folder" size={44} stroke={1.6} /></div>
       <div className="card-text">
         <div className="card-name ellipsis">{folder.name}</div>
-        <div className="card-meta">{count} {count === 1 ? 'arquivo' : 'arquivos'}</div>
+        <div className="card-meta">{count} {count === 1 ? 'file' : 'files'}</div>
       </div>
     </button>
   );

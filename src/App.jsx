@@ -12,10 +12,10 @@ import Icon from './components/Icon.jsx';
 import { PromptDialog, ConfirmDialog, MoveDialog } from './components/Dialogs.jsx';
 
 const KINDS = [
-  { id: 'all', label: 'Todos' },
+  { id: 'all', label: 'All' },
   { id: 'image', label: 'PNG/JPG' },
   { id: 'gif', label: 'GIF' },
-  { id: 'audio', label: 'Áudio' },
+  { id: 'audio', label: 'Audio' },
 ];
 const WEEK = 7 * 864e5;
 
@@ -45,7 +45,7 @@ export default function App() {
 
   const editor = !!session?.editor;
 
-  // ---------- utilidades ----------
+  // ---------- helpers ----------
   const toast = useCallback((text, type = 'info') => {
     const id = Math.random();
     setToasts((t) => [...t, { id, text, type }]);
@@ -67,10 +67,10 @@ export default function App() {
     setAnchor(null);
   }
 
-  // ---------- login e carregamento ----------
-  // Um botão só. Pede leitura, a não ser que este navegador já saiba que a
-  // conta é organizadora. Quem pode editar a pasta e ainda não liberou a edição
-  // vê uma faixa "Ativar edição" (uma vez só).
+  // ---------- sign-in and loading ----------
+  // A single button. Asks for read access, unless this browser already knows
+  // the account is an organizer. Anyone who can edit the folder but has not
+  // granted edit access yet sees an "Enable editing" banner (once).
   async function login() {
     setBusy(true);
     setLoginError('');
@@ -83,7 +83,7 @@ export default function App() {
       savePref('lastMode', canEdit ? 'editor' : 'reader');
     } catch (e) {
       setLoginError(e.status === 404
-        ? 'A pasta de assets não foi compartilhada com essa conta Google. Peça acesso ao organizador.'
+        ? 'The assets folder has not been shared with this Google account. Ask the organizer for access.'
         : e.message);
     } finally {
       setBusy(false);
@@ -95,9 +95,9 @@ export default function App() {
       const r = await signIn(true);
       if (r.full) {
         setSession((s) => ({ ...s, editor: true, canUpgrade: false, asEditor: true }));
-        toast('Edição ativada. Da próxima vez você já entra como organizador.');
+        toast('Editing enabled. Next time you will sign in as an organizer right away.');
       } else {
-        toast('A permissão de edição não foi concedida.', 'error');
+        toast('Edit access was not granted.', 'error');
       }
     } catch (e) {
       toast(e.message, 'error');
@@ -135,7 +135,7 @@ export default function App() {
     } catch (e) {
       if (e instanceof AuthExpired) setExpired(true);
       else setLoadError(e.status === 404
-        ? 'Pasta não encontrada. Confira o ROOT_FOLDER_ID no config.js e se ela foi compartilhada com você.'
+        ? 'Folder not found. Check ROOT_FOLDER_ID in config.js and make sure it is shared with you.'
         : e.message);
     } finally {
       setLoading(false);
@@ -146,7 +146,7 @@ export default function App() {
   useEffect(() => savePref('thumb', thumb), [thumb]);
   useEffect(() => savePref('sort', sort), [sort]);
 
-  // ---------- dados derivados ----------
+  // ---------- derived data ----------
   const children = useMemo(() => {
     const m = new Map();
     for (const f of files.values()) {
@@ -158,7 +158,7 @@ export default function App() {
 
   const childrenOf = useCallback(
     (id) => (children.get(id) || []).filter((f) => f.isFolder).sort((a, b) =>
-      (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name, 'pt-BR', { numeric: true })),
+      (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name, 'en', { numeric: true })),
     [children],
   );
 
@@ -186,7 +186,7 @@ export default function App() {
   const tags = useMemo(() => {
     const m = new Map();
     for (const f of allFiles) for (const t of f.tags) m.set(t, (m.get(t) || 0) + 1);
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'en'));
   }, [allFiles]);
 
   const search = q.trim().toLowerCase();
@@ -201,10 +201,10 @@ export default function App() {
       tagFilter.every((t) => f.tags.includes(t)) &&
       (!search || f.name.toLowerCase().includes(search)));
     const by = {
-      name: (a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }),
+      name: (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }),
       new: (a, b) => new Date(b.modified) - new Date(a.modified),
       size: (a, b) => b.size - a.size,
-      kind: (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'pt-BR'),
+      kind: (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'en'),
     };
     return [...list].sort(by[sort] || by.name);
   }, [view, children, allFiles, kind, tagFilter, search, sort]);
@@ -223,17 +223,17 @@ export default function App() {
       parts.unshift(files.get(p).name);
       p = files.get(p).parent;
     }
-    return parts.length ? parts.join(' › ') : 'Raiz';
+    return parts.length ? parts.join(' › ') : 'Root';
   }, [files]);
 
-  // A pasta raiz do Drive não aparece na barra lateral: a tela dela é o "Início".
+  // The Drive root folder is hidden from the sidebar: its screen is "Home".
   const currentFolder = view.type === 'folder' ? view.id : ROOT_ID;
-  const currentFolderName = view.type === 'folder' && view.id !== ROOT_ID ? files.get(view.id)?.name : 'a raiz';
+  const currentFolderName = view.type === 'folder' && view.id !== ROOT_ID ? files.get(view.id)?.name : 'the root';
   const viewTitle = view.type === 'folder'
-    ? (view.id === ROOT_ID ? 'Início' : pathOf({ parent: view.id }))
-    : { all: 'Todos os assets', recent: 'Recentes', untagged: 'Sem tags' }[view.type];
+    ? (view.id === ROOT_ID ? 'Home' : pathOf({ parent: view.id }))
+    : { all: 'All assets', recent: 'Recent', untagged: 'Untagged' }[view.type];
 
-  // ---------- seleção ----------
+  // ---------- selection ----------
   function clickItem(e, id) {
     const ids = visible.map((f) => f.id);
     if (e.shiftKey && anchor) {
@@ -264,7 +264,7 @@ export default function App() {
     setView({ type: 'folder', id });
   }
 
-  // ---------- ações ----------
+  // ---------- actions ----------
   function descendants(id, out = new Set()) {
     for (const c of children.get(id) || []) {
       out.add(c.id);
@@ -274,22 +274,22 @@ export default function App() {
   }
 
   function newFolder(parent = currentFolder) {
-    const where = parent === ROOT_ID ? 'Na raiz da biblioteca' : `Dentro de: ${files.get(parent)?.name}`;
-    setDialog(<PromptDialog title="Nova pasta" label={where} confirm="Criar"
+    const where = parent === ROOT_ID ? 'At the top level of the library' : `Inside: ${files.get(parent)?.name}`;
+    setDialog(<PromptDialog title="New folder" label={where} confirm="Create"
       onClose={() => setDialog(null)}
       onConfirm={async (name) => {
         try {
           const raw = await api.createFolder(name, parent);
           upsert(raw);
           setExpanded((s) => new Set(s).add(parent));
-          toast(`Pasta "${name}" criada.`);
+          toast(`Folder "${name}" created.`);
         } catch (e) { handle(e); }
       }} />);
   }
 
   function rename(id) {
     const f = files.get(id);
-    setDialog(<PromptDialog title={f.isFolder ? 'Renomear pasta' : 'Renomear arquivo'} label="Novo nome" initial={f.name}
+    setDialog(<PromptDialog title={f.isFolder ? 'Rename folder' : 'Rename file'} label="New name" initial={f.name}
       onClose={() => setDialog(null)}
       onConfirm={async (name) => {
         if (name === f.name) return;
@@ -302,23 +302,23 @@ export default function App() {
     for (const id of ids) {
       const f = files.get(id);
       if (!f || f.parent === target || id === target) continue;
-      if (f.isFolder && descendants(id).has(target)) { toast(`Não dá pra mover "${f.name}" para dentro dela mesma.`, 'error'); continue; }
+      if (f.isFolder && descendants(id).has(target)) { toast(`Can't move "${f.name}" into itself.`, 'error'); continue; }
       try { upsert(await api.move(id, f.parent, target)); moved++; } catch (e) { handle(e); break; }
     }
     if (moved) {
-      const dest = target === ROOT_ID ? 'a raiz' : files.get(target)?.name;
-      toast(`${moved} ${moved === 1 ? 'item movido' : 'itens movidos'} para ${dest}.`);
+      const dest = target === ROOT_ID ? 'the root' : files.get(target)?.name;
+      toast(`Moved ${moved} ${moved === 1 ? 'item' : 'items'} to ${dest}.`);
       setSel((s) => s.filter((i) => !ids.includes(i)));
     }
   }
 
-  // Reordena pastas arrastando na barra lateral. A ordem fica no Drive
-  // (appProperties.order), então vale para todo o grupo.
+  // Reorders folders by dragging in the sidebar. The order is stored on Drive
+  // (appProperties.order), so everyone on the team sees it.
   async function reorderFolder(id, targetId, pos) {
     const f = files.get(id);
     const t = files.get(targetId);
     if (!f || !t || id === targetId) return;
-    if (descendants(id).has(targetId)) { toast('Não dá pra colocar uma pasta dentro dela mesma.', 'error'); return; }
+    if (descendants(id).has(targetId)) { toast("Can't put a folder inside itself.", 'error'); return; }
     const parent = t.parent;
     const sibs = childrenOf(parent).filter((x) => x.id !== id);
     let idx = sibs.findIndex((x) => x.id === targetId);
@@ -353,9 +353,9 @@ export default function App() {
     const items = ids.map((id) => files.get(id)).filter(Boolean);
     const folders = items.filter((f) => f.isFolder);
     const inside = folders.reduce((n, f) => n + (counts.get(f.id) || 0), 0);
-    const what = items.length === 1 ? `"${items[0].name}"` : `${items.length} itens`;
-    setDialog(<ConfirmDialog title="Excluir" danger confirm="Mover para a lixeira"
-      text={`${what} ${items.length === 1 ? 'vai' : 'vão'} para a lixeira do Google Drive${inside ? `, junto com ${inside} arquivo(s) dentro das pastas` : ''}. Dá pra recuperar pelo Drive em até 30 dias.`}
+    const what = items.length === 1 ? `"${items[0].name}"` : `${items.length} items`;
+    setDialog(<ConfirmDialog title="Delete" danger confirm="Move to trash"
+      text={`${what} will be moved to the Google Drive trash${inside ? `, along with ${inside} file(s) inside the folders` : ''}. You can restore it from Drive within 30 days.`}
       onClose={() => setDialog(null)}
       onConfirm={async () => {
         for (const f of items) {
@@ -382,7 +382,7 @@ export default function App() {
       const f = files.get(id);
       if (f && !f.tags.includes(tag)) await setTags(id, [...f.tags, tag]);
     }
-    toast(`Tag "${tag}" adicionada a ${ids.length} arquivos.`);
+    toast(`Tag "${tag}" added to ${ids.length} files.`);
   }
 
   async function setNotes(id, text) {
@@ -396,7 +396,7 @@ export default function App() {
         saveBlob(await getBlob(items[0].id), items[0].name);
         return;
       }
-      toast(`Preparando .zip com ${items.length} arquivos…`);
+      toast(`Preparing a .zip with ${items.length} files…`);
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       const used = new Set();
@@ -406,7 +406,7 @@ export default function App() {
         used.add(name);
         zip.file(name, await getBlob(f.id));
       }
-      saveBlob(await zip.generateAsync({ type: 'blob' }), `codex_${items.length}_arquivos.zip`);
+      saveBlob(await zip.generateAsync({ type: 'blob' }), `codex-ui_${items.length}_files.zip`);
     } catch (e) { handle(e); }
   }
 
@@ -425,7 +425,7 @@ export default function App() {
         setUploads((u) => u.filter((x) => x.key !== key));
       }
     }
-    toast(`${arr.length} ${arr.length === 1 ? 'arquivo enviado' : 'arquivos enviados'}.`);
+    toast(`Uploaded ${arr.length} ${arr.length === 1 ? 'file' : 'files'}.`);
   }
 
   function pickFiles() {
@@ -437,7 +437,7 @@ export default function App() {
     input.click();
   }
 
-  // ---------- teclado ----------
+  // ---------- keyboard ----------
   useEffect(() => {
     function key(e) {
       if (dialog || viewerId) return;
@@ -453,7 +453,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', key);
   });
 
-  // ---------- tela ----------
+  // ---------- render ----------
   if (!session) return <Login onLogin={login} error={loginError} busy={busy} />;
 
   const viewerList = visible.filter((f) => f.kind === 'image' || f.kind === 'gif');
@@ -490,36 +490,36 @@ export default function App() {
               <h1 className="view-title ellipsis">{viewTitle}</h1>
               {editor && view.type === 'folder' && view.id !== ROOT_ID && (
                 <>
-                  <button className="icon-btn sm" aria-label="Renomear esta pasta" title="Renomear esta pasta" onClick={() => rename(view.id)}><Icon name="pencil" size={14} /></button>
-                  <button className="icon-btn sm danger" aria-label="Excluir esta pasta" title="Excluir esta pasta" onClick={() => askTrash([view.id])}><Icon name="trash" size={14} /></button>
+                  <button className="icon-btn sm" aria-label="Rename this folder" title="Rename this folder" onClick={() => rename(view.id)}><Icon name="pencil" size={14} /></button>
+                  <button className="icon-btn sm danger" aria-label="Delete this folder" title="Delete this folder" onClick={() => askTrash([view.id])}><Icon name="trash" size={14} /></button>
                 </>
               )}
             </div>
             <div className="muted small">
-              {visible.length} {visible.length === 1 ? 'arquivo' : 'arquivos'}
-              {subfolders.length ? ` · ${subfolders.length} ${subfolders.length === 1 ? 'pasta' : 'pastas'}` : ''}
+              {visible.length} {visible.length === 1 ? 'file' : 'files'}
+              {subfolders.length ? ` · ${subfolders.length} ${subfolders.length === 1 ? 'folder' : 'folders'}` : ''}
             </div>
           </div>
           <label className="search">
             <Icon name="search" />
-            <input type="search" placeholder="Buscar por nome…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar por nome" />
+            <input type="search" placeholder="Search by name…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search by name" />
           </label>
-          <button className="icon-btn bordered" aria-label="Atualizar" title="Recarregar do Drive" onClick={load}><Icon name="refresh" /></button>
+          <button className="icon-btn bordered" aria-label="Refresh" title="Reload from Drive" onClick={load}><Icon name="refresh" /></button>
           {editor ? (
             <>
-              <button className="btn btn-secondary" onClick={() => newFolder()}><Icon name="folderPlus" />Nova pasta</button>
-              <button className="btn btn-primary" onClick={pickFiles}><Icon name="upload" stroke={2.2} />Enviar arquivos</button>
+              <button className="btn btn-secondary" onClick={() => newFolder()}><Icon name="folderPlus" />New folder</button>
+              <button className="btn btn-primary" onClick={pickFiles}><Icon name="upload" stroke={2.2} />Upload files</button>
             </>
           ) : (
-            <span className="readonly-pill"><Icon name="eye" size={14} />Somente visualização</span>
+            <span className="readonly-pill"><Icon name="eye" size={14} />View only</span>
           )}
         </header>
 
         {session.canUpgrade && (
           <div className="upgrade-bar">
             <Icon name="pencil" size={16} />
-            <span className="grow">Sua conta pode organizar a biblioteca. Libere a edição para enviar, mover e editar arquivos.</span>
-            <button className="btn btn-primary sm" onClick={enableEditing}>Ativar edição</button>
+            <span className="grow">Your account can organize the library. Enable editing to upload, move and edit files.</span>
+            <button className="btn btn-primary sm" onClick={enableEditing}>Enable editing</button>
           </div>
         )}
 
@@ -528,41 +528,41 @@ export default function App() {
             <button key={k.id} className={'pill' + (kind === k.id ? ' on' : '')} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>
           ))}
           {tagFilter.map((t) => (
-            <button key={t} className="pill tag-on" onClick={() => setTagFilter((f) => f.filter((x) => x !== t))} aria-label={`Remover filtro ${t}`}>
+            <button key={t} className="pill tag-on" onClick={() => setTagFilter((f) => f.filter((x) => x !== t))} aria-label={`Remove filter ${t}`}>
               Tag: {t} <Icon name="x" size={13} />
             </button>
           ))}
           <div className="grow" />
-          <label className="ctl">Miniaturas
+          <label className="ctl">Thumbnails
             <input type="range" min="110" max="260" value={thumb} onChange={(e) => setThumb(Number(e.target.value))} />
           </label>
-          <label className="ctl">Ordenar
+          <label className="ctl">Sort by
             <select className="select" value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="name">Nome</option>
-              <option value="new">Mais recentes</option>
-              <option value="size">Tamanho</option>
-              <option value="kind">Tipo</option>
+              <option value="name">Name</option>
+              <option value="new">Newest</option>
+              <option value="size">Size</option>
+              <option value="kind">Type</option>
             </select>
           </label>
         </div>
 
         <div className="content" onClick={(e) => { if (e.target === e.currentTarget) setSel([]); }}>
-          {loading && <div className="state">Carregando arquivos do Drive…</div>}
+          {loading && <div className="state">Loading files from Drive…</div>}
           {loadError && (
             <div className="state error-box">
-              <strong>Não deu pra carregar.</strong> {loadError}
-              <button className="btn btn-secondary" onClick={load}>Tentar de novo</button>
+              <strong>Couldn't load.</strong> {loadError}
+              <button className="btn btn-secondary" onClick={load}>Try again</button>
             </div>
           )}
           {!loading && !loadError && (
             <>
               {empty && (
                 <div className="state">
-                  <div className="strong">{search || tagFilter.length || kind !== 'all' ? 'Nada encontrado com esses filtros' : 'Nada por aqui ainda'}</div>
+                  <div className="strong">{search || tagFilter.length || kind !== 'all' ? 'Nothing matches these filters' : 'Nothing here yet'}</div>
                   <div className="muted small">
                     {search || tagFilter.length || kind !== 'all'
-                      ? 'Tente limpar a busca ou os filtros.'
-                      : editor ? 'Arraste arquivos para cá ou use "Enviar arquivos".' : 'O organizador ainda não colocou arquivos aqui.'}
+                      ? 'Try clearing the search or the filters.'
+                      : editor ? 'Drag files here or use "Upload files".' : 'The organizer has not added any files here yet.'}
                   </div>
                 </div>
               )}
@@ -572,12 +572,12 @@ export default function App() {
                 <div className="dropzone" onClick={pickFiles} role="button" tabIndex={0}
                   onKeyDown={(e) => e.key === 'Enter' && pickFiles()}>
                   <Icon name="upload" size={18} />
-                  Arraste PNG, GIF ou WAV para cá para enviar para {currentFolderName}
+                  Drag PNG, GIF or WAV files here to upload to {currentFolderName}
                 </div>
               )}
             </>
           )}
-          {dragFiles && <div className="drop-overlay"><Icon name="upload" size={28} />Solte para enviar para {currentFolderName}</div>}
+          {dragFiles && <div className="drop-overlay"><Icon name="upload" size={28} />Drop to upload to {currentFolderName}</div>}
         </div>
       </main>
 
@@ -589,12 +589,12 @@ export default function App() {
 
       {expired && (
         <div className="modal-back">
-          <div className="modal" role="alertdialog" aria-label="Sessão expirada">
-            <h2 className="modal-title">Sua sessão expirou</h2>
-            <p className="modal-text">O login do Google dura cerca de 1 hora. Entre de novo para continuar de onde parou.</p>
+          <div className="modal" role="alertdialog" aria-label="Session expired">
+            <h2 className="modal-title">Your session has expired</h2>
+            <p className="modal-text">Google sign-in lasts about 1 hour. Sign in again to pick up where you left off.</p>
             <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={logout}>Sair</button>
-              <button className="btn btn-primary" onClick={relogin}>Entrar de novo</button>
+              <button className="btn btn-ghost" onClick={logout}>Sign out</button>
+              <button className="btn btn-primary" onClick={relogin}>Sign in again</button>
             </div>
           </div>
         </div>

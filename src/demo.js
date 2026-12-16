@@ -108,6 +108,11 @@ function synthWav(seed, dur) {
 }
 
 const find = (id) => items.find((i) => i.id === id);
+// An item is in the trash if it, or any folder above it, was trashed.
+function inTrash(i) {
+  for (let cur = i; cur; cur = find(cur.parents[0])) if (cur.trashed) return true;
+  return false;
+}
 const caps = () => ({ canEdit: editor, canTrash: editor, canRename: editor, canAddChildren: editor, canMoveItemWithinDrive: editor });
 const pub = (f) => ({ ...f, capabilities: caps() });
 function guard() { if (!editor) { const e = new Error('You only have read access.'); e.status = 403; throw e; } }
@@ -120,7 +125,16 @@ export const demoApi = {
       : { displayName: 'Team member (demo)', emailAddress: 'member@example.com' };
   },
   async folder() { return { id: 'root', capabilities: caps() }; },
-  async listTree() { await wait(300); return items.map(pub); },
+  async listTree() { await wait(300); return items.filter((i) => !inTrash(i)).map(pub); },
+  async listTrash() { await wait(150); return items.filter(inTrash).map((i) => ({ ...pub(i), explicitlyTrashed: !!i.trashed })); },
+  async restore(id) { guard(); await wait(120); const f = find(id); f.trashed = false; return pub(f); },
+  async deleteForever(id) {
+    guard(); await wait(120);
+    const gone = new Set([id]);
+    let grew = true;
+    while (grew) { grew = false; for (const i of items) if (!gone.has(i.id) && gone.has(i.parents[0])) { gone.add(i.id); grew = true; } }
+    for (const gid of gone) items.splice(items.indexOf(find(gid)), 1);
+  },
   async blob(id) {
     await wait(80);
     const f = find(id);
@@ -130,7 +144,7 @@ export const demoApi = {
   async createFolder(name, parent) { guard(); await wait(150); return pub(find(add(name, parent))); },
   async rename(id, name) { guard(); await wait(120); const f = find(id); f.name = name; return pub(f); },
   async move(id, from, to) { guard(); await wait(120); const f = find(id); f.parents = [to]; return pub(f); },
-  async trash(id) { guard(); await wait(120); items.splice(items.indexOf(find(id)), 1); return {}; },
+  async trash(id) { guard(); await wait(120); find(id).trashed = true; return {}; },
   async setTags(id, tags) { guard(); await wait(80); const f = find(id); f.appProperties = { ...f.appProperties, tags: tags.join(',') }; return pub(f); },
   async setOrder(id, n) { guard(); await wait(60); const f = find(id); f.appProperties = { ...f.appProperties, order: String(n) }; return pub(f); },
   async setNotes(id, text) { guard(); await wait(80); const f = find(id); f.description = text; return pub(f); },

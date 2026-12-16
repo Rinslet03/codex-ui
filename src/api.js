@@ -10,12 +10,17 @@ export { FOLDER };
 export const api = DEMO ? demoApi : driveApi;
 export const ROOT_ID = DEMO ? 'root' : CONFIG.ROOT_FOLDER_ID;
 
-export async function signIn(asEditor) {
+export async function signIn(asEditor, hint) {
   if (DEMO) {
     demoApi._setEditor(asEditor);
     return { full: asEditor };
   }
-  return auth.signIn(asEditor);
+  return auth.signIn(asEditor, hint);
+}
+
+// A sign-in still valid in this browser ({ full }), or null. Never in demo mode.
+export function restoreSignIn() {
+  return DEMO ? null : auth.restore();
 }
 
 export function signOut() {

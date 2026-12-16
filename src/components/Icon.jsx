@@ -26,6 +26,9 @@ export default function Icon({ name, size = 16, stroke = 2, ...rest }) {
   if (name === 'play') {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}><path d="M8 5l11 7-11 7z" /></svg>;
   }
+  if (name === 'crown') {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}><path d="M3 7.5l4.6 3.8L12 4.5l4.4 6.8L21 7.5l-1.8 10.5H4.8z" /><rect x="4.8" y="19" width="14.4" height="2" rx="1" /></svg>;
+  }
   if (name === 'pause') {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>;
   }

@@ -32,6 +32,9 @@ export function Thumb({ file, large }) {
   }, [seen, isImg, file.id]);
 
   const small = !file.w || file.w <= 256;
+  if (file.isFolder) {
+    return <div ref={ref} className="thumb folder-thumb"><Icon name="folder" size={44} stroke={1.6} /></div>;
+  }
   return (
     <div ref={ref} className={'thumb' + (isImg ? ' checker' : ' tile-' + file.kind)}>
       {isImg && url && !failed && <img src={url} alt="" draggable={false} className={small ? 'pixel' : ''} onError={() => setFailed(true)} />}
@@ -75,7 +78,7 @@ export default function Grid({ files, folders, counts, thumb, selected, onClick,
       ))}
       {files.map((f) => {
         const on = selected.includes(f.id);
-        const meta = f.kind === 'audio'
+        const meta = f.isFolder ? 'Folder' : f.kind === 'audio'
           ? fmtSize(f.size)
           : [f.w && f.h ? `${f.w}×${f.h}` : null, fmtSize(f.size)].filter(Boolean).join(' · ');
         return (
@@ -94,7 +97,7 @@ export default function Grid({ files, folders, counts, thumb, selected, onClick,
           >
             <div className="thumb-wrap">
               <Thumb file={f} />
-              <span className={'badge badge-' + f.kind}>{f.ext || '—'}</span>
+              {!f.isFolder && <span className={'badge badge-' + f.kind}>{f.ext || '—'}</span>}
             </div>
             <div className="card-text">
               <div className="card-name ellipsis" title={f.name}>{f.name}</div>

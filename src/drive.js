@@ -99,6 +99,28 @@ export const driveApi = {
   rename(id, name) { return this.update(id, { name }); },
   move(id, from, to) { return this.update(id, {}, `&addParents=${to}&removeParents=${from}`); },
   trash(id) { return this.update(id, { trashed: true }); },
+  restore(id) { return this.update(id, { trashed: false }); },
+  async deleteForever(id) { await req(`${API}/files/${id}?${ALL}`, { method: 'DELETE' }); },
+
+  // Everything in the user's Drive trash; the app keeps only what came from the library.
+  async listTrash() {
+    const out = [];
+    let pageToken;
+    do {
+      const p = new URLSearchParams({
+        q: 'trashed=true',
+        fields: `nextPageToken,files(${FIELDS},explicitlyTrashed)`,
+        pageSize: '1000',
+        supportsAllDrives: 'true',
+        includeItemsFromAllDrives: 'true',
+      });
+      if (pageToken) p.set('pageToken', pageToken);
+      const j = await (await req(`${API}/files?${p}`)).json();
+      out.push(...(j.files || []));
+      pageToken = j.nextPageToken;
+    } while (pageToken);
+    return out;
+  },
   setTags(id, tags) { return this.update(id, { appProperties: { tags: tags.join(',') } }); },
   setNotes(id, text) { return this.update(id, { description: text }); },
   setOrder(id, n) { return this.update(id, { appProperties: { order: String(n) } }); },

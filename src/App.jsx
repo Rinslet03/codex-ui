@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, signIn, signOut, canEditRoot, AuthExpired, ROOT_ID } from './api.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, signIn, signOut, restoreSignIn, canEditRoot, AuthExpired, ROOT_ID } from './api.js';
 import { DEMO } from './config.js';
 import { norm, loadPref, savePref, fmtSize } from './util.js';
 import { forget, getBlob, saveBlob } from './media.js';
@@ -22,12 +22,17 @@ const WEEK = 7 * 864e5;
 export default function App() {
   const [session, setSession] = useState(null); // { user, editor, asEditor }
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+  const [lastUser, setLastUser] = useState(() => loadPref('lastUser', null));
   const [loginError, setLoginError] = useState('');
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
 
   const [files, setFiles] = useState(() => new Map());
+  const [trash, setTrash] = useState([]);
+  const filesRef = useRef(files);
+  filesRef.current = files;
   const [view, setViewRaw] = useState({ type: 'folder', id: ROOT_ID });
   const [sel, setSel] = useState([]);
   const [anchor, setAnchor] = useState(null);
@@ -68,19 +73,38 @@ export default function App() {
   }
 
   // ---------- sign-in and loading ----------
+  // After Google hands over a token: find out who the user is and whether
+  // they can organize, then open the library.
+  async function finishSignIn(r) {
+    const [user, canEdit] = await Promise.all([api.me(), canEditRoot()]);
+    setSession({ user, editor: r.full && canEdit, canUpgrade: canEdit && !r.full, asEditor: r.full });
+    setExpired(false);
+    savePref('lastMode', canEdit ? 'editor' : 'reader');
+    const remembered = { name: user.displayName || user.emailAddress, email: user.emailAddress };
+    savePref('lastUser', remembered);
+    setLastUser(remembered);
+  }
+
+  // Reopening the link within the token's hour skips the sign-in screen.
+  useEffect(() => {
+    const r = restoreSignIn();
+    if (!r) { setRestoring(false); return; }
+    finishSignIn(r).catch(() => signOut()).finally(() => setRestoring(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // A single button. Asks for read access, unless this browser already knows
   // the account is an organizer. Anyone who can edit the folder but has not
   // granted edit access yet sees an "Enable editing" banner (once).
-  async function login() {
+  // When the account is remembered, Google skips the account chooser.
+  async function login(useOther = false) {
     setBusy(true);
     setLoginError('');
     try {
-      const wantFull = DEMO ? window.location.hash !== '#galeria' : loadPref('lastMode', 'reader') === 'editor';
-      const r = await signIn(wantFull);
-      const [user, canEdit] = await Promise.all([api.me(), canEditRoot()]);
-      setSession({ user, editor: r.full && canEdit, canUpgrade: canEdit && !r.full, asEditor: r.full });
-      setExpired(false);
-      savePref('lastMode', canEdit ? 'editor' : 'reader');
+      const hint = useOther ? undefined : lastUser?.email;
+      const wantFull = DEMO ? window.location.hash !== '#galeria'
+        : !useOther && loadPref('lastMode', 'reader') === 'editor';
+      await finishSignIn(await signIn(wantFull, hint));
     } catch (e) {
       setLoginError(e.status === 404
         ? 'The assets folder has not been shared with this Google account. Ask the organizer for access.'
@@ -92,7 +116,7 @@ export default function App() {
 
   async function enableEditing() {
     try {
-      const r = await signIn(true);
+      const r = await signIn(true, session.user.emailAddress);
       if (r.full) {
         setSession((s) => ({ ...s, editor: true, canUpgrade: false, asEditor: true }));
         toast('Editing enabled. Next time you will sign in as an organizer right away.');
@@ -106,7 +130,7 @@ export default function App() {
 
   async function relogin() {
     try {
-      await signIn(session.asEditor);
+      await signIn(session.asEditor, session.user.emailAddress);
       setExpired(false);
     } catch (e) {
       toast(e.message, 'error');
@@ -115,6 +139,8 @@ export default function App() {
 
   function logout() {
     signOut();
+    savePref('lastUser', null);
+    setLastUser(null);
     setSession(null);
     setFiles(new Map());
     setViewRaw({ type: 'folder', id: ROOT_ID });
@@ -132,6 +158,7 @@ export default function App() {
       const m = new Map();
       for (const f of list) m.set(f.id, norm(f));
       setFiles(m);
+      return m;
     } catch (e) {
       if (e instanceof AuthExpired) setExpired(true);
       else setLoadError(e.status === 404
@@ -142,7 +169,33 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { if (session) load(); }, [session, load]);
+  // Trash: only what was deleted from this library (not the whole Drive trash),
+  // and only the top-level items (a trashed folder shows once, not its contents).
+  const loadTrash = useCallback(async (known = filesRef.current) => {
+    try {
+      const raw = await api.listTrash();
+      const ids = new Set([ROOT_ID, ...known.keys()]);
+      const pending = [...raw];
+      const keep = [];
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (let i = pending.length - 1; i >= 0; i--) {
+          if (ids.has(pending[i].parents?.[0])) { ids.add(pending[i].id); keep.push(pending[i]); pending.splice(i, 1); grew = true; }
+        }
+      }
+      setTrash(keep.filter((f) => f.explicitlyTrashed).map(norm));
+    } catch (e) {
+      if (e instanceof AuthExpired) setExpired(true);
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const m = await load();
+    if (m && session?.editor) loadTrash(m);
+  }, [load, loadTrash, session]);
+
+  useEffect(() => { if (session) refresh(); }, [session, refresh]);
   useEffect(() => savePref('thumb', thumb), [thumb]);
   useEffect(() => savePref('sort', sort), [sort]);
 
@@ -195,6 +248,7 @@ export default function App() {
     if (view.type === 'folder') list = (children.get(view.id) || []).filter((f) => !f.isFolder);
     else if (view.type === 'recent') list = allFiles.filter((f) => Date.now() - new Date(f.modified) < WEEK);
     else if (view.type === 'untagged') list = allFiles.filter((f) => f.tags.length === 0);
+    else if (view.type === 'trash') list = trash;
     else list = allFiles;
     list = list.filter((f) =>
       (kind === 'all' || f.kind === kind) &&
@@ -207,14 +261,14 @@ export default function App() {
       kind: (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'en'),
     };
     return [...list].sort(by[sort] || by.name);
-  }, [view, children, allFiles, kind, tagFilter, search, sort]);
+  }, [view, children, allFiles, trash, kind, tagFilter, search, sort]);
 
   const subfolders = useMemo(() => {
     if (view.type !== 'folder' || kind !== 'all' || tagFilter.length) return [];
     return childrenOf(view.id).filter((f) => !search || f.name.toLowerCase().includes(search));
   }, [view, kind, tagFilter, search, childrenOf]);
 
-  const selectedFiles = sel.map((id) => files.get(id)).filter(Boolean);
+  const selectedFiles = sel.map((id) => files.get(id) || trash.find((f) => f.id === id)).filter(Boolean);
 
   const pathOf = useCallback((f) => {
     const parts = [];
@@ -231,7 +285,48 @@ export default function App() {
   const currentFolderName = view.type === 'folder' && view.id !== ROOT_ID ? files.get(view.id)?.name : 'the root';
   const viewTitle = view.type === 'folder'
     ? (view.id === ROOT_ID ? 'Home' : pathOf({ parent: view.id }))
-    : { all: 'All assets', recent: 'Recent', untagged: 'Untagged' }[view.type];
+    : { all: 'All assets', recent: 'Recent', untagged: 'Untagged', trash: 'Trash' }[view.type];
+
+  // Summary of the folder (or library view) on screen, shown in the
+  // details panel when nothing is selected.
+  const folderInfo = useMemo(() => {
+    let scope;
+    if (view.type === 'folder') {
+      scope = [];
+      const walk = (id) => {
+        for (const c of children.get(id) || []) {
+          if (c.isFolder) walk(c.id); else scope.push(c);
+        }
+      };
+      walk(view.id);
+    } else if (view.type === 'recent') scope = allFiles.filter((f) => Date.now() - new Date(f.modified) < WEEK);
+    else if (view.type === 'untagged') scope = allFiles.filter((f) => f.tags.length === 0);
+    else if (view.type === 'trash') scope = trash.filter((f) => !f.isFolder);
+    else scope = allFiles;
+    const byKind = { image: 0, gif: 0, audio: 0, other: 0 };
+    const tagCount = new Map();
+    for (const f of scope) {
+      byKind[f.kind]++;
+      for (const t of f.tags) tagCount.set(t, (tagCount.get(t) || 0) + 1);
+    }
+    const isFolder = view.type === 'folder';
+    const folder = isFolder && view.id !== ROOT_ID ? files.get(view.id) : null;
+    return {
+      title: viewTitle.split(' › ').pop(),
+      path: folder ? pathOf(folder) : null,
+      isFolder,
+      isRoot: isFolder && view.id === ROOT_ID,
+      isTrash: view.type === 'trash',
+      trashFolders: view.type === 'trash' ? trash.filter((f) => f.isFolder).length : 0,
+      folder,
+      direct: isFolder ? (children.get(view.id) || []).filter((f) => !f.isFolder).length : null,
+      subfolders: isFolder ? childrenOf(view.id).length : null,
+      total: scope.length,
+      size: scope.reduce((s, f) => s + f.size, 0),
+      byKind,
+      tags: [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12),
+    };
+  }, [view, children, allFiles, trash, files, childrenOf, pathOf, viewTitle]);
 
   // ---------- selection ----------
   function clickItem(e, id) {
@@ -355,7 +450,7 @@ export default function App() {
     const inside = folders.reduce((n, f) => n + (counts.get(f.id) || 0), 0);
     const what = items.length === 1 ? `"${items[0].name}"` : `${items.length} items`;
     setDialog(<ConfirmDialog title="Delete" danger confirm="Move to trash"
-      text={`${what} will be moved to the Google Drive trash${inside ? `, along with ${inside} file(s) inside the folders` : ''}. You can restore it from Drive within 30 days.`}
+      text={`${what} will be moved to the Google Drive trash${inside ? `, along with ${inside} file(s) inside the folders` : ''}. You can restore it from Trash within 30 days.`}
       onClose={() => setDialog(null)}
       onConfirm={async () => {
         for (const f of items) {
@@ -368,6 +463,37 @@ export default function App() {
           } catch (e) { handle(e); break; }
         }
         setSel([]);
+        loadTrash();
+      }} />);
+  }
+
+  async function restoreItems(ids) {
+    let n = 0;
+    for (const id of ids) {
+      try { await api.restore(id); n++; } catch (e) { handle(e); break; }
+    }
+    if (!n) return;
+    toast(`Restored ${n} ${n === 1 ? 'item' : 'items'}.`);
+    setSel([]);
+    setTrash((t) => t.filter((x) => !ids.includes(x.id)));
+    refresh();
+  }
+
+  function askDeleteForever(ids) {
+    const items = trash.filter((f) => ids.includes(f.id));
+    const what = items.length === 1 ? `"${items[0].name}"` : `${items.length} items`;
+    const hasFolder = items.some((f) => f.isFolder);
+    setDialog(<ConfirmDialog title="Delete forever" danger confirm="Delete forever"
+      text={`${what} will be permanently deleted${hasFolder ? ', along with everything inside' : ''}. This can't be undone.`}
+      onClose={() => setDialog(null)}
+      onConfirm={async () => {
+        const done = [];
+        for (const f of items) {
+          try { await api.deleteForever(f.id); done.push(f.id); forget(f.id); } catch (e) { handle(e); break; }
+        }
+        setTrash((t) => t.filter((x) => !done.includes(x.id)));
+        setSel([]);
+        if (done.length) toast(`Deleted ${done.length} ${done.length === 1 ? 'item' : 'items'} forever.`);
       }} />);
   }
 
@@ -445,8 +571,8 @@ export default function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); setSel(visible.map((f) => f.id)); }
       else if (e.key === 'Escape') setSel([]);
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && editor && sel.length) askTrash(sel);
-      else if (e.key === 'F2' && editor && sel.length === 1) rename(sel[0]);
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && editor && sel.length && view.type !== 'trash') askTrash(sel);
+      else if (e.key === 'F2' && editor && sel.length === 1 && view.type !== 'trash') rename(sel[0]);
       else if (e.key === ' ' && sel.length === 1) { e.preventDefault(); openItem(sel[0]); }
     }
     window.addEventListener('keydown', key);
@@ -454,7 +580,10 @@ export default function App() {
   });
 
   // ---------- render ----------
-  if (!session) return <Login onLogin={login} error={loginError} busy={busy} />;
+  if (!session) {
+    if (restoring) return <div className="login"><div className="muted">Signing in…</div></div>;
+    return <Login onLogin={login} lastUser={lastUser} error={loginError} busy={busy} />;
+  }
 
   const viewerList = visible.filter((f) => f.kind === 'image' || f.kind === 'gif');
   const viewerFile = viewerId ? files.get(viewerId) : null;
@@ -464,7 +593,8 @@ export default function App() {
     if (next) { setViewerId(next.id); setSel([next.id]); }
   }
 
-  const canDropUpload = editor;
+  const inTrash = view.type === 'trash';
+  const canDropUpload = editor && !inTrash;
   const empty = !loading && visible.length === 0 && subfolders.length === 0;
 
   return (
@@ -475,7 +605,7 @@ export default function App() {
         toggleTag={(t) => setTagFilter((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))}
         expanded={expanded}
         toggle={(id) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
-        user={session.user} editor={editor} onNewFolder={() => newFolder(ROOT_ID)} onSignOut={logout} onDropItems={moveTo} onReorder={reorderFolder}
+        trashCount={trash.length} user={session.user} editor={editor} onNewFolder={() => newFolder(ROOT_ID)} onSignOut={logout} onDropItems={moveTo} onReorder={reorderFolder}
       />
 
       <main
@@ -496,7 +626,7 @@ export default function App() {
               )}
             </div>
             <div className="muted small">
-              {visible.length} {visible.length === 1 ? 'file' : 'files'}
+              {visible.length} {inTrash ? (visible.length === 1 ? 'item' : 'items') : (visible.length === 1 ? 'file' : 'files')}
               {subfolders.length ? ` · ${subfolders.length} ${subfolders.length === 1 ? 'folder' : 'folders'}` : ''}
             </div>
           </div>
@@ -504,13 +634,13 @@ export default function App() {
             <Icon name="search" />
             <input type="search" placeholder="Search by name…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search by name" />
           </label>
-          <button className="icon-btn bordered" aria-label="Refresh" title="Reload from Drive" onClick={load}><Icon name="refresh" /></button>
-          {editor ? (
+          <button className="icon-btn bordered" aria-label="Refresh" title="Reload from Drive" onClick={refresh}><Icon name="refresh" /></button>
+          {editor ? (!inTrash && (
             <>
               <button className="btn btn-secondary" onClick={() => newFolder()}><Icon name="folderPlus" />New folder</button>
               <button className="btn btn-primary" onClick={pickFiles}><Icon name="upload" stroke={2.2} />Upload files</button>
             </>
-          ) : (
+          )) : (
             <span className="readonly-pill"><Icon name="eye" size={14} />View only</span>
           )}
         </header>
@@ -567,7 +697,7 @@ export default function App() {
                 </div>
               )}
               <Grid files={visible} folders={subfolders} counts={counts} thumb={thumb} selected={sel}
-                onClick={clickItem} onOpen={openItem} onOpenFolder={openFolder} onDropItems={moveTo} editor={editor} />
+                onClick={clickItem} onOpen={openItem} onOpenFolder={openFolder} onDropItems={moveTo} editor={editor && !inTrash} />
               {editor && view.type === 'folder' && (
                 <div className="dropzone" onClick={pickFiles} role="button" tabIndex={0}
                   onKeyDown={(e) => e.key === 'Enter' && pickFiles()}>
@@ -581,8 +711,12 @@ export default function App() {
         </div>
       </main>
 
-      <Inspector files={selectedFiles} editor={editor} pathOf={pathOf} allTags={tags.map((t) => t[0])}
-        actions={{ download, rename, move: askMove, trash: askTrash, setTags, setNotes, addTagMany, view: setViewerId }} />
+      <Inspector files={selectedFiles} trashMode={inTrash} folderInfo={folderInfo} tagFilter={tagFilter} editor={editor} pathOf={pathOf} allTags={tags.map((t) => t[0])}
+        actions={{
+          download, rename, move: askMove, restore: restoreItems, deleteForever: askDeleteForever, trash: askTrash, setTags, setNotes, addTagMany, view: setViewerId, close: () => setSel([]),
+          newFolder: () => newFolder(), upload: pickFiles,
+          toggleTag: (t) => setTagFilter((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t])),
+        }} />
 
       {viewerFile && <Viewer file={viewerFile} onClose={() => setViewerId(null)} onPrev={() => step(-1)} onNext={() => step(1)} />}
       {dialog}

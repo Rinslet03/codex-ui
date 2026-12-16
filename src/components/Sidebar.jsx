@@ -67,11 +67,13 @@ function FolderRow(props) {
 }
 
 export default function Sidebar(props) {
-  const { rootId, view, setView, childrenOf, counts, totals, tags, tagFilter, toggleTag, user, editor, onNewFolder, onSignOut } = props;
+  const { rootId, view, setView, childrenOf, counts, totals, trashCount, tags, tagFilter, toggleTag, user, editor, onNewFolder, onSignOut } = props;
   const views = [
     { type: 'all', label: 'All assets', n: totals.all },
     { type: 'recent', label: 'Recent (7 days)', n: totals.recent },
     { type: 'untagged', label: 'Untagged', n: totals.untagged },
+    // Only people who can organize see the trash.
+    ...(editor ? [{ type: 'trash', label: 'Trash', n: trashCount, icon: 'trash' }] : []),
   ];
   return (
     <aside className="sidebar">
@@ -88,7 +90,8 @@ export default function Sidebar(props) {
         {views.map((v) => (
           <div key={v.type} className={'nav-row' + (view.type === v.type ? ' active' : '')}>
             <button className="nav-btn" onClick={() => setView({ type: v.type })}>
-              <span className="grow">{v.label}</span><span className="count">{v.n}</span>
+              {v.icon && <Icon name={v.icon} size={15} className="dim" />}
+              <span className="grow">{v.label}</span><span className="count">{v.n || ''}</span>
             </button>
           </div>
         ))}
@@ -123,7 +126,14 @@ export default function Sidebar(props) {
           {(user.displayName || user.emailAddress || '?').trim()[0].toUpperCase()}
         </div>
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="ellipsis strong">{user.displayName || user.emailAddress}</div>
+          <div className="profile-name">
+            <span className="ellipsis strong">{user.displayName || user.emailAddress}</span>
+            {editor && (
+              <span className="crown" title="Organizer: can upload, edit and organize" aria-label="Organizer">
+                <Icon name="crown" size={15} />
+              </span>
+            )}
+          </div>
         </div>
         <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="logout" size={16} /></button>
       </div>

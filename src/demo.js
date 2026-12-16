@@ -131,7 +131,8 @@ export const demoApi = {
   async rename(id, name) { guard(); await wait(120); const f = find(id); f.name = name; return pub(f); },
   async move(id, from, to) { guard(); await wait(120); const f = find(id); f.parents = [to]; return pub(f); },
   async trash(id) { guard(); await wait(120); items.splice(items.indexOf(find(id)), 1); return {}; },
-  async setTags(id, tags) { guard(); await wait(80); const f = find(id); f.appProperties = { tags: tags.join(',') }; return pub(f); },
+  async setTags(id, tags) { guard(); await wait(80); const f = find(id); f.appProperties = { ...f.appProperties, tags: tags.join(',') }; return pub(f); },
+  async setOrder(id, n) { guard(); await wait(60); const f = find(id); f.appProperties = { ...f.appProperties, order: String(n) }; return pub(f); },
   async setNotes(id, text) { guard(); await wait(80); const f = find(id); f.description = text; return pub(f); },
   async upload(file, parent, onProgress) {
     guard();

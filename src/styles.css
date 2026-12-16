@@ -94,9 +94,8 @@ code { background: #2a2c32; padding: 1px 5px; border-radius: 4px; font-size: 12p
   border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px;
 }
 .login-text { color: var(--text2); margin: 6px 0 8px; }
-.login-hint { color: var(--muted); font-size: 12px; text-align: center; }
+
 .login-error { background: #2a1f21; border: 1px solid #4a2a2d; color: var(--danger); padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-.demo-note { background: #2a2614; border: 1px solid #4d4320; color: #f1dc9a; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
 
 /* ============ Layout ============ */
 .app { display: flex; height: 100%; overflow: hidden; }
@@ -147,11 +146,10 @@ code { background: #2a2c32; padding: 1px 5px; border-radius: 4px; font-size: 12p
   background: var(--raised); border: 1px solid #2f3137; color: var(--muted); flex: 0 1 220px; min-width: 140px;
 }
 .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }
-.readonly-pill, .demo-pill {
+.readonly-pill {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px;
   background: #26282d; color: var(--text2); font-size: 12px; font-weight: 500;
 }
-.demo-pill { height: 20px; padding: 0 8px; margin-left: 8px; background: #2a2614; color: #f1dc9a; font-size: 11px; }
 
 .filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; }
 .pill {
@@ -296,3 +294,16 @@ img.pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
   .inspector { flex: none; border-left: 0; border-top: 1px solid var(--line); }
   .content { overflow: visible; }
 }
+
+/* Faixa "Ativar edição" (aparece uma vez para quem pode organizar) */
+.upgrade-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 24px 0;
+  padding: 10px 14px; border-radius: 10px; background: #1f2a3d; border: 1px solid #3a4f7a; font-size: 13px;
+}
+.brand-btn { border: 0; background: none; text-align: left; border-radius: 10px; padding: 4px 8px; margin: -4px 0; }
+.brand-btn:hover { background: #26282d; }
+/* Arrastar pastas na barra lateral */
+.nav-row.drop-into { background: #22304a; box-shadow: inset 0 0 0 2px var(--accent); }
+.nav-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); border-radius: 0; }
+.nav-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+.nav-row[draggable='true'] { cursor: grab; }

@@ -68,23 +68,39 @@ export default function App() {
   }
 
   // ---------- login e carregamento ----------
-  async function login(asEditor) {
+  // Um botão só. Pede leitura, a não ser que este navegador já saiba que a
+  // conta é organizadora. Quem pode editar a pasta e ainda não liberou a edição
+  // vê uma faixa "Ativar edição" (uma vez só).
+  async function login() {
     setBusy(true);
     setLoginError('');
     try {
-      const r = await signIn(asEditor);
+      const wantFull = DEMO ? window.location.hash !== '#galeria' : loadPref('lastMode', 'reader') === 'editor';
+      const r = await signIn(wantFull);
       const [user, canEdit] = await Promise.all([api.me(), canEditRoot()]);
-      const isEd = r.full && canEdit;
-      setSession({ user, editor: isEd, asEditor });
+      setSession({ user, editor: r.full && canEdit, canUpgrade: canEdit && !r.full, asEditor: r.full });
       setExpired(false);
-      savePref('lastMode', asEditor && isEd ? 'editor' : 'reader');
-      if (asEditor && !isEd) toast('Sua conta só tem permissão de leitura na pasta. Entrando no modo galeria.');
+      savePref('lastMode', canEdit ? 'editor' : 'reader');
     } catch (e) {
       setLoginError(e.status === 404
         ? 'A pasta de assets não foi compartilhada com essa conta Google. Peça acesso ao organizador.'
         : e.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function enableEditing() {
+    try {
+      const r = await signIn(true);
+      if (r.full) {
+        setSession((s) => ({ ...s, editor: true, canUpgrade: false, asEditor: true }));
+        toast('Edição ativada. Da próxima vez você já entra como organizador.');
+      } else {
+        toast('A permissão de edição não foi concedida.', 'error');
+      }
+    } catch (e) {
+      toast(e.message, 'error');
     }
   }
 
@@ -141,7 +157,8 @@ export default function App() {
   }, [files]);
 
   const childrenOf = useCallback(
-    (id) => (children.get(id) || []).filter((f) => f.isFolder).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    (id) => (children.get(id) || []).filter((f) => f.isFolder).sort((a, b) =>
+      (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name, 'pt-BR', { numeric: true })),
     [children],
   );
 
@@ -206,17 +223,15 @@ export default function App() {
       parts.unshift(files.get(p).name);
       p = files.get(p).parent;
     }
-    return ['Pasta principal', ...parts].join(' › ');
+    return parts.length ? parts.join(' › ') : 'Raiz';
   }, [files]);
 
-  const title = view.type === 'folder'
-    ? (view.id === ROOT_ID ? 'Pasta principal' : pathOf({ parent: view.id }).replace('Pasta principal › ', '') + '')
-    : { all: 'Todos os assets', recent: 'Recentes', untagged: 'Sem tags' }[view.type];
+  // A pasta raiz do Drive não aparece na barra lateral: a tela dela é o "Início".
   const currentFolder = view.type === 'folder' ? view.id : ROOT_ID;
-  const currentFolderName = view.type === 'folder' && view.id !== ROOT_ID ? files.get(view.id)?.name : 'Pasta principal';
-  const viewTitle = view.type === 'folder' && view.id !== ROOT_ID
-    ? [...pathOf({ parent: view.id }).split(' › ').slice(1)].join(' › ')
-    : title;
+  const currentFolderName = view.type === 'folder' && view.id !== ROOT_ID ? files.get(view.id)?.name : 'a raiz';
+  const viewTitle = view.type === 'folder'
+    ? (view.id === ROOT_ID ? 'Início' : pathOf({ parent: view.id }))
+    : { all: 'Todos os assets', recent: 'Recentes', untagged: 'Sem tags' }[view.type];
 
   // ---------- seleção ----------
   function clickItem(e, id) {
@@ -258,14 +273,15 @@ export default function App() {
     return out;
   }
 
-  function newFolder() {
-    setDialog(<PromptDialog title="Nova pasta" label={`Dentro de: ${currentFolderName}`} confirm="Criar"
+  function newFolder(parent = currentFolder) {
+    const where = parent === ROOT_ID ? 'Na raiz da biblioteca' : `Dentro de: ${files.get(parent)?.name}`;
+    setDialog(<PromptDialog title="Nova pasta" label={where} confirm="Criar"
       onClose={() => setDialog(null)}
       onConfirm={async (name) => {
         try {
-          const raw = await api.createFolder(name, currentFolder);
+          const raw = await api.createFolder(name, parent);
           upsert(raw);
-          setExpanded((s) => new Set(s).add(currentFolder));
+          setExpanded((s) => new Set(s).add(parent));
           toast(`Pasta "${name}" criada.`);
         } catch (e) { handle(e); }
       }} />);
@@ -290,9 +306,36 @@ export default function App() {
       try { upsert(await api.move(id, f.parent, target)); moved++; } catch (e) { handle(e); break; }
     }
     if (moved) {
-      const dest = target === ROOT_ID ? 'Pasta principal' : files.get(target)?.name;
+      const dest = target === ROOT_ID ? 'a raiz' : files.get(target)?.name;
       toast(`${moved} ${moved === 1 ? 'item movido' : 'itens movidos'} para ${dest}.`);
       setSel((s) => s.filter((i) => !ids.includes(i)));
+    }
+  }
+
+  // Reordena pastas arrastando na barra lateral. A ordem fica no Drive
+  // (appProperties.order), então vale para todo o grupo.
+  async function reorderFolder(id, targetId, pos) {
+    const f = files.get(id);
+    const t = files.get(targetId);
+    if (!f || !t || id === targetId) return;
+    if (descendants(id).has(targetId)) { toast('Não dá pra colocar uma pasta dentro dela mesma.', 'error'); return; }
+    const parent = t.parent;
+    const sibs = childrenOf(parent).filter((x) => x.id !== id);
+    let idx = sibs.findIndex((x) => x.id === targetId);
+    if (pos === 'after') idx++;
+    sibs.splice(idx, 0, f);
+    const changes = sibs.map((s, i) => ({ s, order: (i + 1) * 10 })).filter(({ s, order }) => s.order !== order || s.id === id);
+    setFiles((m) => {
+      const n = new Map(m);
+      for (const { s, order } of changes) n.set(s.id, { ...n.get(s.id), order, parent: s.id === id ? parent : n.get(s.id).parent });
+      return n;
+    });
+    try {
+      if (f.parent !== parent) await api.move(id, f.parent, parent);
+      for (const { s, order } of changes) await api.setOrder(s.id, order);
+    } catch (e) {
+      handle(e);
+      load();
     }
   }
 
@@ -363,7 +406,7 @@ export default function App() {
         used.add(name);
         zip.file(name, await getBlob(f.id));
       }
-      saveBlob(await zip.generateAsync({ type: 'blob' }), `bau_${items.length}_arquivos.zip`);
+      saveBlob(await zip.generateAsync({ type: 'blob' }), `codex_${items.length}_arquivos.zip`);
     } catch (e) { handle(e); }
   }
 
@@ -432,7 +475,7 @@ export default function App() {
         toggleTag={(t) => setTagFilter((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))}
         expanded={expanded}
         toggle={(id) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
-        user={session.user} editor={editor} onNewFolder={newFolder} onSignOut={logout} onDropItems={moveTo}
+        user={session.user} editor={editor} onNewFolder={() => newFolder(ROOT_ID)} onSignOut={logout} onDropItems={moveTo} onReorder={reorderFolder}
       />
 
       <main
@@ -455,7 +498,6 @@ export default function App() {
             <div className="muted small">
               {visible.length} {visible.length === 1 ? 'arquivo' : 'arquivos'}
               {subfolders.length ? ` · ${subfolders.length} ${subfolders.length === 1 ? 'pasta' : 'pastas'}` : ''}
-              {DEMO && <span className="demo-pill">demonstração</span>}
             </div>
           </div>
           <label className="search">
@@ -465,13 +507,21 @@ export default function App() {
           <button className="icon-btn bordered" aria-label="Atualizar" title="Recarregar do Drive" onClick={load}><Icon name="refresh" /></button>
           {editor ? (
             <>
-              <button className="btn btn-secondary" onClick={newFolder}><Icon name="folderPlus" />Nova pasta</button>
+              <button className="btn btn-secondary" onClick={() => newFolder()}><Icon name="folderPlus" />Nova pasta</button>
               <button className="btn btn-primary" onClick={pickFiles}><Icon name="upload" stroke={2.2} />Enviar arquivos</button>
             </>
           ) : (
             <span className="readonly-pill"><Icon name="eye" size={14} />Somente visualização</span>
           )}
         </header>
+
+        {session.canUpgrade && (
+          <div className="upgrade-bar">
+            <Icon name="pencil" size={16} />
+            <span className="grow">Sua conta pode organizar a biblioteca. Libere a edição para enviar, mover e editar arquivos.</span>
+            <button className="btn btn-primary sm" onClick={enableEditing}>Ativar edição</button>
+          </div>
+        )}
 
         <div className="filterbar">
           {KINDS.map((k) => (

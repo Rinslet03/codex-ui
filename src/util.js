@@ -26,6 +26,7 @@ export function norm(f) {
     w: f.imageMediaMetadata?.width,
     h: f.imageMediaMetadata?.height,
     tags,
+    order: f.appProperties?.order != null && f.appProperties.order !== '' ? Number(f.appProperties.order) : null,
     notes: f.description || '',
     caps: f.capabilities || {},
   };

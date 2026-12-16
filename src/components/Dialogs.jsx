@@ -66,7 +66,7 @@ export function MoveDialog({ count, rootId, childrenOf, blocked, onConfirm, onCl
     <Modal title={`Mover ${count} ${count === 1 ? 'item' : 'itens'} para…`} onClose={onClose}>
       <div className="folder-pick">
         <button className={'pick-row' + (target === rootId ? ' on' : '')} onClick={() => setTarget(rootId)} disabled={blocked.has(rootId)}>
-          <Icon name="chest" size={16} />Pasta principal
+          <Icon name="book" size={16} />Raiz (fora de pastas)
         </button>
         {rows.map(({ f, depth }) => (
           <button key={f.id} className={'pick-row' + (target === f.id ? ' on' : '')} style={{ paddingLeft: 10 + depth * 16 }}

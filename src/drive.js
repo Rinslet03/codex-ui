@@ -101,6 +101,7 @@ export const driveApi = {
   trash(id) { return this.update(id, { trashed: true }); },
   setTags(id, tags) { return this.update(id, { appProperties: { tags: tags.join(',') } }); },
   setNotes(id, text) { return this.update(id, { description: text }); },
+  setOrder(id, n) { return this.update(id, { appProperties: { order: String(n) } }); },
 
   // Upload "resumable": funciona para arquivos grandes e informa o progresso.
   async upload(file, parent, onProgress) {
